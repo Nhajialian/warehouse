@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'سامانه مدیریت انبار')</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css" rel="stylesheet">
+    <link href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}" rel="stylesheet">
+    @stack('styles')
+</head>
+<body>
+@auth
+    <div class="app-shell">
+        @include('partials.sidebar')
+        <div class="sidebar-backdrop"></div>
+
+        <div class="app-main">
+            <header class="topbar">
+                <button class="btn btn-light d-lg-none" data-sidebar-toggle aria-label="منو">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <h2 class="topbar-title">@yield('page_title', 'داشبورد')</h2>
+
+                <div class="dropdown ms-auto">
+                    <button class="user-chip dropdown-toggle" data-bs-toggle="dropdown">
+                        <span class="avatar">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
+                        <span class="meta d-none d-sm-block">
+                            {{ auth()->user()->name }}
+                            <small class="d-block">{{ auth()->user()->role->title }}</small>
+                        </span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                        <li>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button class="dropdown-item text-danger">
+                                    <i class="bi bi-box-arrow-left me-2"></i>خروج از سامانه
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </header>
+
+            <main class="app-content">
+                @include('partials.flash')
+                @yield('content')
+            </main>
+        </div>
+    </div>
+@else
+    @yield('content')
+@endauth
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}"></script>
+@stack('scripts')
+</body>
+</html>
