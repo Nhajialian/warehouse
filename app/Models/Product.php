@@ -9,7 +9,7 @@ class Product extends Model
 {
     protected $fillable = [
         'sku', 'external_id', 'name', 'description', 'image_url', 'price',
-        'category_id', 'unit_id', 'physical_stock', 'reserved_stock', 'min_stock', 'is_active',
+        'category_id', 'unit_id',  'min_stock', 'is_active',
     ];
 
     protected function casts(): array

@@ -2,16 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApiClient;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Role;
+use App\Models\StockMovement;
 use App\Models\TransactionType;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
-use App\Models\ApiClient;
 
 class DatabaseSetupTest extends TestCase
 {
@@ -38,16 +39,28 @@ class DatabaseSetupTest extends TestCase
 
         $this->assertSame('warehouse_manager', $user->role->name);
     }
-        public function test_sample_products_and_store_client_are_seeded(): void
+
+    public function test_sample_products_and_store_client_are_seeded(): void
     {
         $this->assertSame(3, Category::count());
         $this->assertSame(8, Product::count());
 
-        // کالاهای نمونه بدون موجودی ساخته می‌شوند؛ موجودی فقط با سند ورود اضافه می‌شود
-        $this->assertSame(0, (int) Product::sum('physical_stock'));
-
         $store = ApiClient::where('name', 'online-store')->firstOrFail();
         $this->assertSame(64, strlen($store->token_hash));   // فقط هش SHA-256 ذخیره شده
+    }
+
+    // موجودی هر کالا باید دقیقاً برابر جمع گردش‌های آن کالا باشد
+    public function test_every_stock_unit_has_movement_history(): void
+    {
+        $this->assertGreaterThan(0, (int) Product::sum('physical_stock'));
+
+        foreach (Product::all() as $product) {
+            $this->assertSame(
+                $product->physical_stock,
+                (int) StockMovement::where('product_id', $product->id)->sum('on_hand_change'),
+                "موجودی کالای {$product->sku} با گردش آن نمی‌خواند"
+            );
+        }
     }
 
     // رزرو بیشتر از موجودی فیزیکی باید توسط خود دیتابیس رد شود
@@ -58,7 +71,8 @@ class DatabaseSetupTest extends TestCase
 
         $this->expectException(QueryException::class);
 
-        Product::create([
+        // forceCreate چون موجودی عمداً در fillable نیست
+        Product::forceCreate([
             'sku' => 'TEST-001',
             'name' => 'کالای آزمایشی',
             'price' => 1000,

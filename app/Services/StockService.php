@@ -1,0 +1,181 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\StockOperationException;
+use App\Models\InventoryTransaction;
+use App\Models\Product;
+use App\Models\StockMovement;
+use App\Models\TransactionType;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * تنها جایی که موجودی کالا تغییر می‌کند.
+ * هر تغییر موجودی: داخل تراکنش دیتابیس + قفل ردیف کالا + ثبت در stock_movements.
+ */
+class StockService
+{
+    /**
+     * ساخت سند ورود یا خروج.
+     * $items نمونه: [['product_id' => 1, 'quantity' => 10, 'unit_price' => 150000], ...]
+     * اگر نوع سند تأیید لازم نداشته باشد، همان لحظه اعمال می‌شود.
+     */
+    public function createDocument(
+        string $typeCode,
+        array $items,
+        User $user,
+        ?string $notes = null,
+        string $source = 'manual'
+    ): InventoryTransaction {
+        $type = TransactionType::where('code', $typeCode)->where('is_active', true)->first();
+
+        if (! $type) {
+            throw new StockOperationException('invalid_type', 'نوع عملیات نامعتبر است.');
+        }
+
+        $this->validateItems($items);
+
+        // همه کار در یک تراکنش: اگر جایی خطا بدهد، هیچ چیز ذخیره نمی‌شود
+        return DB::transaction(function () use ($type, $items, $user, $notes, $source) {
+            $document = InventoryTransaction::create([
+                'document_number' => (string) Str::uuid(),   // موقت؛ دو خط پایین‌تر عوض می‌شود
+                'document_date' => now()->toDateString(),
+                'transaction_type_id' => $type->id,
+                'status' => 'pending_approval',
+                'source' => $source,
+                'created_by' => $user->id,
+                'notes' => $notes,
+            ]);
+
+            // شماره سند خوانا و یکتا بر اساس id، مثل WH-000012
+            $document->update(['document_number' => sprintf('WH-%06d', $document->id)]);
+
+            foreach ($items as $item) {
+                $document->items()->create([
+                    'product_id' => $item['product_id'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['unit_price'] ?? null,
+                ]);
+            }
+
+            if (! $type->requires_approval) {
+                return $this->approve($document, $user);
+            }
+
+            return $document->load(['items', 'type']);
+        });
+    }
+
+    /**
+     * تأیید سند و اعمال آن روی موجودی.
+     */
+    public function approve(InventoryTransaction $document, User $approver): InventoryTransaction
+    {
+        return DB::transaction(function () use ($document, $approver) {
+            // قفل سند: اگر دو نفر هم‌زمان تأیید بزنند، دومی منتظر می‌ماند و بعد خطای وضعیت می‌گیرد
+            $document = InventoryTransaction::with(['items', 'type'])
+                ->lockForUpdate()
+                ->findOrFail($document->id);
+
+            if ($document->status !== 'pending_approval') {
+                throw new StockOperationException('invalid_status', 'فقط سند «در انتظار تأیید» قابل تأیید است.');
+            }
+
+            $direction = $document->type->direction;   // in یا out
+            $movementType = str_starts_with($document->type->code, 'adjustment_')
+                ? 'adjustment'
+                : ($direction === 'in' ? 'receipt' : 'issue');
+
+            // قفل ردیف کالاها (به ترتیب id تا دو عملیات هم‌زمان قفل متقابل نشوند)
+            $products = Product::whereIn('id', $document->items->pluck('product_id'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($document->items as $item) {
+                $product = $products->get($item->product_id);
+
+                if (! $product) {
+                    throw new StockOperationException('product_not_found', 'کالای سند پیدا نشد.');
+                }
+
+                // خروج فقط از «موجودی قابل فروش»؛ موجودی رزروشده سفارش‌های فروشگاه دست نمی‌خورد
+                if ($direction === 'out' && $item->quantity > $product->available_stock) {
+                    throw new StockOperationException(
+                        'insufficient_stock',
+                        "موجودی قابل فروش کالای {$product->sku} کافی نیست (موجود: {$product->available_stock}، درخواستی: {$item->quantity})."
+                    );
+                }
+
+                $change = $direction === 'in' ? $item->quantity : -$item->quantity;
+
+                $product->physical_stock += $change;
+                $product->save();
+
+                StockMovement::create([
+                    'product_id' => $product->id,
+                    'movement_type' => $movementType,
+                    'on_hand_change' => $change,
+                    'reserved_change' => 0,
+                    'on_hand_after' => $product->physical_stock,
+                    'reserved_after' => $product->reserved_stock,
+                    'inventory_transaction_id' => $document->id,
+                    'user_id' => $approver->id,
+                ]);
+            }
+
+            $document->update([
+                'status' => 'approved',
+                'approved_by' => $approver->id,
+                'approved_at' => now(),
+            ]);
+
+            return $document->fresh(['items', 'type']);
+        });
+    }
+
+    /**
+     * رد سند. موجودی تغییر نمی‌کند.
+     */
+    public function reject(InventoryTransaction $document, User $approver, ?string $reason = null): InventoryTransaction
+    {
+        return DB::transaction(function () use ($document, $approver, $reason) {
+            $document = InventoryTransaction::lockForUpdate()->findOrFail($document->id);
+
+            if ($document->status !== 'pending_approval') {
+                throw new StockOperationException('invalid_status', 'فقط سند «در انتظار تأیید» قابل رد است.');
+            }
+
+            $document->update([
+                'status' => 'rejected',
+                'approved_by' => $approver->id,   // کسی که سند را بررسی کرد
+                'approved_at' => now(),
+                'notes' => trim(($document->notes ?? '')."\nعلت رد: ".($reason ?? '-')),
+            ]);
+
+            return $document;
+        });
+    }
+
+    private function validateItems(array $items): void
+    {
+        if ($items === []) {
+            throw new StockOperationException('empty_items', 'سند باید حداقل یک قلم کالا داشته باشد.');
+        }
+
+        $productIds = array_column($items, 'product_id');
+
+        if (count($productIds) !== count(array_unique($productIds))) {
+            throw new StockOperationException('duplicate_product', 'هر کالا فقط یک‌بار در سند می‌آید.');
+        }
+
+        foreach ($items as $item) {
+            if (! is_int($item['quantity'] ?? null) || $item['quantity'] <= 0) {
+                throw new StockOperationException('invalid_quantity', 'تعداد هر قلم باید عدد صحیح مثبت باشد.');
+            }
+        }
+    }
+}
