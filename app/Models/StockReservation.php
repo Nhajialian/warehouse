@@ -25,4 +25,10 @@ class StockReservation extends Model
     {
         return $this->hasMany(StockReservationItem::class);
     }
+
+    // سند خروجی که بعد از نهایی‌سازی ساخته می‌شود (برای رزروهای نهایی‌نشده خالی است)
+    public function issueDocument()
+    {
+        return $this->hasOne(InventoryTransaction::class, 'reservation_id');
+    }
 }

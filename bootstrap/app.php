@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
             'api.client' => \App\Http\Middleware\AuthenticateApiClient::class,
             'api.log' => \App\Http\Middleware\LogApiRequest::class,
+             'api.json' => \App\Http\Middleware\ReadableJson::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -48,8 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (StockOperationException $e, Request $request) use ($apiError) {
             if ($request->is('api/*')) {
-                return $apiError($e->errorCode, $e->getMessage(), 409);
-            }
+                return $apiError($e->errorCode, $e->getMessage(), 409, $e->details ?: null);            }
         });
 
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) use ($apiError) {
