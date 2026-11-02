@@ -104,6 +104,23 @@ class ProductApiTest extends TestCase
         $response->assertOk()->assertJsonPath('meta.total', 2);
         $this->assertEqualsCanonicalizing(['FOD-001', 'HYG-001'], array_column($response->json('data'), 'sku'));
     }
+        public function test_updated_since_respects_time_zones(): void
+    {
+        // همه کالاها ۲ ساعت پیش تغییر کرده‌اند
+        $this->travel(-2)->hours();
+        Product::query()->update(['updated_at' => now()]);
+        $this->travelBack();
+
+        // فروشگاه زمان را به UTC می‌فرستد (Z)؛ سامانه با ساعت تهران ذخیره می‌کند
+        $since = now()->subHour()->utc()->toIso8601ZuluString();
+        Product::where('sku', 'FOD-001')->first()->update(['price' => 200000]);
+
+        // فقط همان یک کالا؛ کالاهای ۲ ساعت پیش نباید بیایند
+        $this->api()->getJson('/api/v1/products?updated_since='.urlencode($since))
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.sku', 'FOD-001');
+    }
 
     public function test_store_can_get_single_product_by_sku(): void
     {

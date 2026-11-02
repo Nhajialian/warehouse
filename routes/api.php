@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReservationController;
 use App\Http\Controllers\Api\V1\StockController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,6 +24,8 @@ Route::prefix('v1')
         Route::get('/products', [ProductController::class, 'index']);
         Route::get('/products/{sku}', [ProductController::class, 'show']);
 
+        Route::get('/categories', [CategoryController::class, 'index']);
+
         Route::post('/stock/check', [StockController::class, 'check']);
 
         Route::post('/reservations', [ReservationController::class, 'store']);
@@ -28,3 +33,20 @@ Route::prefix('v1')
         Route::post('/reservations/{id}/finalize', [ReservationController::class, 'finalize'])->whereNumber('id');
         Route::post('/reservations/{id}/release', [ReservationController::class, 'release'])->whereNumber('id');
     });
+
+/*
+| فروشگاه آزمایشی (فقط روی لپ‌تاپ؛ روی هاست وجود ندارد)
+| به جای وب‌هوک واقعی فروشگاه، رویدادها را می‌گیرد و در storage/logs/laravel.log می‌نویسد.
+| آدرس: POST /api/mock-store/events  ـ  توکن: mock-store-token
+*/
+if (app()->environment('local')) {
+    Route::post('/mock-store/events', function (Request $request) {
+        if ($request->bearerToken() !== 'mock-store-token') {
+            return response()->json(['message' => 'unauthorized'], 401);
+        }
+
+        Log::info('فروشگاه آزمایشی رویداد گرفت', $request->all());
+
+        return response()->json(['received' => true]);
+    });
+}

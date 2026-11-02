@@ -151,7 +151,7 @@ class ReservationService
                 $document->items()->create([
                     'product_id' => $product->id,
                     'quantity' => $item->quantity,
-                    'unit_price' => $product->price,
+                    'unit_price' => $product->final_price,   // قیمت فروش واقعی (بعد از تخفیف),
                 ]);
 
                 // کالا واقعاً از انبار خارج می‌شود: هم فیزیکی و هم رزروشده کم می‌شوند

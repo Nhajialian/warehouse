@@ -2,20 +2,22 @@
 
 namespace App\Models;
 
+use App\Services\SyncService;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 class Product extends Model
 {
     protected $fillable = [
-        'sku', 'external_id', 'name', 'description', 'image_url', 'price',
-        'category_id', 'unit_id',  'min_stock', 'is_active',
+        'sku', 'external_id', 'name', 'brand', 'short_description', 'description', 'price','discount_percent',
+        'category_id', 'unit_id', 'min_stock', 'is_active',
     ];
 
     protected function casts(): array
     {
         return [
             'price' => 'decimal:2',
+            'discount_percent' => 'integer',
             'physical_stock' => 'integer',
             'reserved_stock' => 'integer',
             'min_stock' => 'integer',
@@ -23,10 +25,23 @@ class Product extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // هر تغییر کالا یا موجودی، برای ارسال به فروشگاه در sync_events ثبت می‌شود
+        static::created(fn (Product $product) => app(SyncService::class)->record($product, SyncService::PRODUCT_CREATED));
+        static::updated(fn (Product $product) => app(SyncService::class)->productUpdated($product));
+    }
+
     // موجودی قابل فروش ذخیره نمی‌شود؛ هر بار محاسبه می‌شود: فیزیکی − رزروشده
     protected function availableStock(): Attribute
     {
         return Attribute::get(fn () => $this->physical_stock - $this->reserved_stock);
+    }
+        // قیمت نهایی بعد از تخفیف (ریال، عدد صحیح). ذخیره نمی‌شود؛ هر بار محاسبه می‌شود.
+    // مثال: ۱۵۰٬۰۰۰ با ۱۰٪ تخفیف = ۱۳۵٬۰۰۰
+    protected function finalPrice(): Attribute
+    {
+        return Attribute::get(fn () => (int) round((float) $this->price * (100 - $this->discount_percent) / 100));
     }
 
     public function category()
@@ -42,5 +57,18 @@ class Product extends Model
     public function movements()
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    // تصاویر به ترتیب نمایش؛ اولی تصویر اصلی است
+    public function images()
+    {
+        return $this->hasMany(ProductImage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    // مشخصات فنی (حجم، وزن، رایحه و...)
+    // نام «attributes» را عمداً استفاده نکردیم، چون Eloquent آن را برای ستون‌های مدل رزرو کرده است
+    public function specifications()
+    {
+        return $this->hasMany(ProductSpecification::class)->orderBy('sort_order')->orderBy('id');
     }
 }

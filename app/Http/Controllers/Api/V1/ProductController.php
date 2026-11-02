@@ -10,6 +10,9 @@ use Illuminate\Support\Carbon;
 
 class ProductController extends Controller
 {
+    // رابطه‌هایی که در خروجی لازم‌اند؛ یک‌جا بارگذاری می‌شوند تا برای هر کالا کوئری جدا زده نشود
+    private const RELATIONS = ['category', 'unit', 'images', 'specifications'];
+
     /**
      * GET /api/v1/products
      * بدون updated_since: فقط کالاهای فعال (همگام‌سازی اولیه).
@@ -24,10 +27,13 @@ class ProductController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $query = Product::with(['category', 'unit'])->orderBy('id');
+        $query = Product::with(self::RELATIONS)->orderBy('id');
 
         if (! empty($validated['updated_since'])) {
-            $query->where('updated_at', '>=', Carbon::parse($validated['updated_since'])->utc());
+            // زمان فروشگاه (معمولاً UTC با Z) به منطقه زمانی سامانه (تهران) تبدیل می‌شود،
+            // چون updated_at در دیتابیس با همان منطقه زمانی سامانه ذخیره شده است
+            $since = Carbon::parse($validated['updated_since'])->setTimezone(config('app.timezone'));
+            $query->where('updated_at', '>=', $since);
         } else {
             $query->where('is_active', true);
         }
@@ -51,7 +57,7 @@ class ProductController extends Controller
      */
     public function show(string $sku)
     {
-        $product = Product::with(['category', 'unit'])->where('sku', $sku)->firstOrFail();
+        $product = Product::with(self::RELATIONS)->where('sku', $sku)->firstOrFail();
 
         return response()->json([
             'success' => true,

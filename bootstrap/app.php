@@ -49,7 +49,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (StockOperationException $e, Request $request) use ($apiError) {
             if ($request->is('api/*')) {
-                return $apiError($e->errorCode, $e->getMessage(), 409, $e->details ?: null);            }
+                return $apiError($e->errorCode, $e->getMessage(), 409, $e->details ?: null);            
+                }
         });
 
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) use ($apiError) {
