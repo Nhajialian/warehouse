@@ -1,11 +1,9 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordController;
 use Illuminate\Support\Facades\Route;
-use App\Models\Category;
-use App\Models\Product;
-use App\Models\StockReservation;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
 
@@ -19,18 +17,14 @@ Route::middleware('guest')->group(function () {
 // فقط برای کاربران واردشده
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    
+
     // تغییر رمز عبور توسط خود کاربر
     Route::get('/password', [PasswordController::class, 'edit'])->name('password.edit');
     Route::put('/password', [PasswordController::class, 'update'])->name('password.update');
-    Route::get('/dashboard', function () {
-        return view('dashboard', [
-            'productCount' => Product::where('is_active', true)->count(),
-            'lowStockCount' => Product::where('is_active', true)->whereColumn('physical_stock', '<=', 'min_stock')->count(),
-            'activeReservations' => StockReservation::where('status', 'active')->count(),
-            'categoryCount' => Category::where('is_active', true)->count(),
-        ]);
-    })->name('dashboard');
+
+    // داشبورد: هر نقش نسخه مخصوص خودش را می‌بیند
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
     // مسیرهای آزمایشی برای تست دسترسی نقش‌ها (بعداً حذف می‌شوند)
     Route::get('/admin-test', fn () => 'بخش مدیر سیستم')
         ->middleware('role:system_admin');
