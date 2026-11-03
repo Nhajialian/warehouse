@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\PasswordController;
 use Illuminate\Support\Facades\Route;
 use App\Models\Category;
 use App\Models\Product;
@@ -18,6 +19,10 @@ Route::middleware('guest')->group(function () {
 // فقط برای کاربران واردشده
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    
+    // تغییر رمز عبور توسط خود کاربر
+    Route::get('/password', [PasswordController::class, 'edit'])->name('password.edit');
+    Route::put('/password', [PasswordController::class, 'update'])->name('password.update');
     Route::get('/dashboard', function () {
         return view('dashboard', [
             'productCount' => Product::where('is_active', true)->count(),

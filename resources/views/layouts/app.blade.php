@@ -19,12 +19,21 @@
 
         <div class="app-main">
             <header class="topbar">
-                <button class="btn btn-light d-lg-none" data-sidebar-toggle aria-label="منو">
-                    <i class="bi bi-list fs-5"></i>
+                <button class="icon-btn d-lg-none" data-sidebar-toggle aria-label="منو">
+                    <i class="bi bi-list"></i>
                 </button>
+
                 <h2 class="topbar-title">@yield('page_title', 'داشبورد')</h2>
 
-                <div class="dropdown ms-auto">
+                {{-- جستجو فقط وقتی نمایش داده می‌شود که صفحه کالاها ساخته شده باشد --}}
+                @if (Route::has('products.index'))
+                    <form action="{{ route('products.index') }}" method="GET" class="topbar-search input-icon">
+                        <i class="bi bi-search"></i>
+                        <input class="form-control" name="search" value="{{ request('search') }}" placeholder="جستجوی نام یا کد کالا (SKU)">
+                    </form>
+                @endif
+
+                <div class="dropdown {{ Route::has('products.index') ? '' : 'ms-auto' }}">
                     <button class="user-chip dropdown-toggle" data-bs-toggle="dropdown">
                         <span class="avatar">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
                         <span class="meta d-none d-sm-block">
@@ -33,6 +42,14 @@
                         </span>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                        @if (Route::has('password.edit'))
+                            <li>
+                                <a class="dropdown-item" href="{{ route('password.edit') }}">
+                                    <i class="bi bi-key me-2"></i>تغییر رمز عبور
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                        @endif
                         <li>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
