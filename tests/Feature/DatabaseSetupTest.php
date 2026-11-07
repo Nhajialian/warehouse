@@ -29,7 +29,8 @@ class DatabaseSetupTest extends TestCase
 
     public function test_transaction_types_are_seeded(): void
     {
-        $this->assertSame(7, TransactionType::count());
+                $this->assertSame(8, TransactionType::count());
+        $this->assertTrue((bool) TransactionType::where('code', 'transfer_out')->value('requires_approval'));
         $this->assertSame('out', TransactionType::where('code', 'online_sale')->value('direction'));
     }
 

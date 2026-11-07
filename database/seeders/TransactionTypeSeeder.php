@@ -17,6 +17,7 @@ class TransactionTypeSeeder extends Seeder
             ['code' => 'damage',              'name' => 'آسیب‌دیدگی یا ضایعات', 'direction' => 'out', 'requires_approval' => true],
             ['code' => 'adjustment_increase', 'name' => 'اصلاح موجودی (افزایش)', 'direction' => 'in',  'requires_approval' => true],
             ['code' => 'adjustment_decrease', 'name' => 'اصلاح موجودی (کاهش)',   'direction' => 'out', 'requires_approval' => true],
+            ['code' => 'transfer_out',        'name' => 'انتقال به انبار دیگر', 'direction' => 'out', 'requires_approval' => true],
         ];
 
         foreach ($types as $type) {
