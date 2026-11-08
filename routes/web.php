@@ -1,5 +1,5 @@
 <?php
-
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordController;
@@ -24,6 +24,15 @@ Route::middleware('auth')->group(function () {
 
     // داشبورد: هر نقش نسخه مخصوص خودش را می‌بیند
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+        // دسته‌بندی‌ها: فقط مدیر انبار (طبق پروپوزال)
+        // دسته‌بندی‌ها: فقط مدیر انبار (طبق پروپوزال)
+    Route::middleware('role:warehouse_manager')->group(function () {
+        // فهرست، فرم جدید، ذخیره، فرم ویرایش، ذخیره تغییرات (نمایش تکی و حذف نداریم)
+        Route::resource('categories', CategoryController::class)->except(['show', 'destroy']);
+
+        // روشن/خاموش کردن نمایش دسته در فروشگاه
+        Route::patch('/categories/{category}/toggle', [CategoryController::class, 'toggle'])->name('categories.toggle');
+    });
 
     // مسیرهای آزمایشی برای تست دسترسی نقش‌ها (بعداً حذف می‌شوند)
     Route::get('/admin-test', fn () => 'بخش مدیر سیستم')

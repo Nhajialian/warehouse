@@ -6,9 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class InventoryTransaction extends Model
 {
-    protected $fillable = [
+       protected $fillable = [
         'document_number', 'document_date', 'transaction_type_id', 'status', 'source',
-        'reservation_id', 'created_by', 'approved_by', 'approved_at', 'notes',
+        'counterparty', 'reservation_id', 'created_by', 'approved_by', 'approved_at', 'notes',
     ];
 
     protected function casts(): array
