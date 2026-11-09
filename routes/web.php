@@ -26,13 +26,15 @@ Route::middleware('auth')->group(function () {
     // داشبورد: هر نقش نسخه مخصوص خودش را می‌بیند
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
         // دسته‌بندی‌ها: فقط مدیر انبار (طبق پروپوزال)
-        // دسته‌بندی‌ها: فقط مدیر انبار (طبق پروپوزال)
     Route::middleware('role:warehouse_manager')->group(function () {
         // فهرست، فرم جدید، ذخیره، فرم ویرایش، ذخیره تغییرات (نمایش تکی و حذف نداریم)
         Route::resource('categories', CategoryController::class)->except(['show', 'destroy']);
 
         // روشن/خاموش کردن نمایش دسته در فروشگاه
         Route::patch('/categories/{category}/toggle', [CategoryController::class, 'toggle'])->name('categories.toggle');
+        
+        // ایجاد و ویرایش کالا فقط برای مدیر انبار
+        Route::resource('products', ProductController::class)->only(['create', 'store', 'edit', 'update']);
     });
         // کالاها: مدیر انبار و اپراتور هر دو فهرست و جزئیات را می‌بینند
     Route::middleware('role:warehouse_manager,warehouse_operator')->group(function () {

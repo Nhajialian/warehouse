@@ -2,10 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Unit;
+use App\Services\SyncService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
@@ -63,6 +70,159 @@ class ProductController extends Controller
         $movements = $product->movements()->latest('id')->limit(8)->get();
 
         return view('products.show', compact('product', 'movements'));
+    }
+
+    // فرم کالای جدید
+    public function create()
+    {
+        $product = new Product(['is_active' => true, 'discount_percent' => 0, 'min_stock' => 0]);
+
+        return view('products.create', $this->formData($product));
+    }
+
+    // ذخیره کالای جدید
+    public function store(ProductRequest $request)
+    {
+        $product = DB::transaction(function () use ($request) {
+            // رویدادهای خودکار مدل‌ها خاموش می‌شوند تا برای هر تصویر و هر ویژگی جدا خبر ثبت نشود؛
+            // در پایان فقط یک رویداد «کالای جدید» با اطلاعات کامل ثبت می‌شود
+            $product = Model::withoutEvents(function () use ($request) {
+                $product = Product::create($request->productData());
+                $this->syncSpecifications($product, $request->specifications());
+                $this->syncImages($product, $request);
+
+                return $product;
+            });
+
+            app(SyncService::class)->record($product, SyncService::PRODUCT_CREATED);
+
+            return $product;
+        });
+
+        return redirect()->route('products.index')
+            ->with('success', __('کالای «:name» افزوده شد. موجودی اولیه را با سند ورود ثبت کنید.', ['name' => $product->name]))
+            ->with('highlight', $product->id);
+    }
+
+    // فرم ویرایش کالا
+    public function edit(Product $product)
+    {
+        $product->load(['images', 'specifications']);
+
+        return view('products.edit', $this->formData($product));
+    }
+
+    // ذخیره تغییرات کالا
+    public function update(ProductRequest $request, Product $product)
+    {
+        DB::transaction(function () use ($request, $product) {
+            $changed = Model::withoutEvents(function () use ($request, $product) {
+                $product->fill($request->productData());
+                $infoChanged = $product->isDirty();
+                $product->save();
+
+                $specsChanged = $this->syncSpecifications($product, $request->specifications());
+                $imagesChanged = $this->syncImages($product, $request);
+
+                // اگر فقط تصویر یا مشخصات عوض شده، زمان تغییر کالا را به‌روز کن (برای updated_since)
+                if (! $infoChanged && ($specsChanged || $imagesChanged)) {
+                    $product->touch();
+                }
+
+                return $infoChanged || $specsChanged || $imagesChanged;
+            });
+
+            // فقط اگر واقعاً چیزی عوض شده، یک رویداد برای سامانه‌های متصل ثبت شود
+            if ($changed) {
+                app(SyncService::class)->record($product, SyncService::PRODUCT_UPDATED);
+            }
+        });
+
+        return redirect()->route('products.index')
+            ->with('success', __('تغییرات کالای «:name» ذخیره شد.', ['name' => $product->name]))
+            ->with('highlight', $product->id);
+    }
+
+    // داده‌های مشترک فرم ایجاد و ویرایش
+    private function formData(Product $product): array
+    {
+        // دسته‌های فعال، به‌اضافه دسته فعلی کالا حتی اگر غیرفعال شده باشد
+        $categories = Category::where('is_active', true)
+            ->when($product->category_id, fn ($q) => $q->orWhere('id', $product->category_id))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $units = Unit::orderBy('id')->get(['id', 'name']);
+
+        return compact('product', 'categories', 'units');
+    }
+
+    // مشخصات فنی را با فهرست تازه یکی می‌کند. خروجی: آیا چیزی عوض شد؟
+    private function syncSpecifications(Product $product, array $rows): bool
+    {
+        $current = $product->specifications()->orderBy('sort_order')->get(['name', 'value'])
+            ->map(fn ($spec) => ['name' => $spec->name, 'value' => $spec->value])->all();
+
+        if ($current === $rows) {
+            return false;   // بدون تغییر
+        }
+
+        // ساده‌ترین راه مطمئن: همه را پاک کن و به ترتیب فرم دوباره بساز
+        $product->specifications()->delete();
+        foreach ($rows as $i => $row) {
+            $product->specifications()->create($row + ['sort_order' => $i + 1]);
+        }
+
+        return true;
+    }
+
+    // حذف، افزودن و ترتیب تصاویر. خروجی: آیا چیزی عوض شد؟
+    private function syncImages(Product $product, ProductRequest $request): bool
+    {
+        $changed = false;
+        $disk = Storage::disk('public');
+
+        // ۱) حذف تصاویر علامت‌خورده (فقط تصاویر همین کالا)
+        $toRemove = $product->images()->whereIn('id', $request->validated('remove_images', []))->get();
+        foreach ($toRemove as $image) {
+            // فایل فقط بعد از ثبت موفق تراکنش پاک می‌شود؛ اگر ذخیره لغو شود، تصویر سالم می‌ماند
+            if (! Str::startsWith($image->path, ['http://', 'https://'])) {
+                $path = $image->path;
+                DB::afterCommit(fn () => $disk->delete($path));
+            }
+            $image->delete();
+            $changed = true;
+        }
+
+        // ۲) ذخیره تصاویر تازه در storage/app/public/products
+        $order = (int) $product->images()->max('sort_order');
+        foreach ($request->file('images', []) as $file) {
+            $product->images()->create([
+                'path' => $file->store('products', 'public'),
+                'sort_order' => ++$order,
+            ]);
+            $changed = true;
+        }
+
+        // ۳) تصویر اصلی اول قرار می‌گیرد و بقیه به ترتیب قبلی پشت سرش
+        $images = $product->images()->orderBy('sort_order')->orderBy('id')->get();
+        $ordered = $images;
+        $mainId = (int) $request->validated('main_image');
+        if ($mainId && $images->contains('id', $mainId)) {
+            $ordered = $images->sortBy(fn ($image) => $image->id === $mainId ? 0 : 1)->values();
+        }
+        $orderChanged = $ordered->pluck('id')->all() !== $images->pluck('id')->all();
+
+        // شماره‌گذاری دوباره ۱، ۲، ۳… فقط وقتی ترتیب یا تعداد تصاویر عوض شده باشد
+        if ($changed || $orderChanged) {
+            foreach ($ordered as $i => $image) {
+                if ($image->sort_order !== $i + 1) {
+                    $image->update(['sort_order' => $i + 1]);
+                }
+            }
+        }
+
+        return $changed || $orderChanged;
     }
 
     // شرط هر زبانه. «قابل فروش» = فیزیکی − رزروشده
