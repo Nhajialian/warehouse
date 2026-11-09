@@ -3,6 +3,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -32,6 +33,11 @@ Route::middleware('auth')->group(function () {
 
         // روشن/خاموش کردن نمایش دسته در فروشگاه
         Route::patch('/categories/{category}/toggle', [CategoryController::class, 'toggle'])->name('categories.toggle');
+    });
+        // کالاها: مدیر انبار و اپراتور هر دو فهرست و جزئیات را می‌بینند
+    Route::middleware('role:warehouse_manager,warehouse_operator')->group(function () {
+        Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+        Route::get('/products/{product}', [ProductController::class, 'show'])->whereNumber('product')->name('products.show');
     });
 
     // مسیرهای آزمایشی برای تست دسترسی نقش‌ها (بعداً حذف می‌شوند)

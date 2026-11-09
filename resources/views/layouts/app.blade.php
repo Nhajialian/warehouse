@@ -25,15 +25,16 @@
 
                 <h2 class="topbar-title">@yield('page_title', 'داشبورد')</h2>
 
-                {{-- جستجو فقط وقتی نمایش داده می‌شود که صفحه کالاها ساخته شده باشد --}}
-                @if (Route::has('products.index'))
+                {{-- جستجوی کالا فقط برای نقش‌هایی که صفحه کالاها را می‌بینند (مدیر سیستم نه) --}}
+                @php $canSearch = Route::has('products.index') && auth()->user()->role->name !== 'system_admin'; @endphp
+                @if ($canSearch)
                     <form action="{{ route('products.index') }}" method="GET" class="topbar-search input-icon">
                         <i class="bi bi-search"></i>
                         <input class="form-control" name="search" value="{{ request('search') }}" placeholder="جستجوی نام یا کد کالا (SKU)">
                     </form>
                 @endif
 
-                <div class="dropdown {{ Route::has('products.index') ? '' : 'ms-auto' }}">
+                <div class="dropdown {{ $canSearch ? '' : 'ms-auto' }}">
                     <button class="user-chip dropdown-toggle" data-bs-toggle="dropdown">
                         <span class="avatar">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
                         <span class="meta d-none d-sm-block">
