@@ -1,4 +1,5 @@
 <?php
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
@@ -35,11 +36,21 @@ Route::middleware('auth')->group(function () {
         
         // ایجاد و ویرایش کالا فقط برای مدیر انبار
         Route::resource('products', ProductController::class)->only(['create', 'store', 'edit', 'update']);
+        
+        // تأیید و رد اسناد فقط با مدیر انبار
+        Route::post('/documents/{document}/approve', [DocumentController::class, 'approve'])->name('documents.approve');
+        Route::post('/documents/{document}/reject', [DocumentController::class, 'reject'])->name('documents.reject');
     });
         // کالاها: مدیر انبار و اپراتور هر دو فهرست و جزئیات را می‌بینند
     Route::middleware('role:warehouse_manager,warehouse_operator')->group(function () {
         Route::get('/products', [ProductController::class, 'index'])->name('products.index');
         Route::get('/products/{product}', [ProductController::class, 'show'])->whereNumber('product')->name('products.show');
+        
+        // اسناد ورود و خروج: مدیر همه را می‌بیند، اپراتور فقط اسناد خودش را
+        Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');
+        Route::get('/documents/create', [DocumentController::class, 'create'])->name('documents.create');
+        Route::post('/documents', [DocumentController::class, 'store'])->name('documents.store');
+        Route::get('/documents/{document}', [DocumentController::class, 'show'])->whereNumber('document')->name('documents.show');
     });
 
     // مسیرهای آزمایشی برای تست دسترسی نقش‌ها (بعداً حذف می‌شوند)

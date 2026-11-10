@@ -20,14 +20,17 @@ class StockService
     /**
      * ساخت سند ورود یا خروج.
      * $items نمونه: [['product_id' => 1, 'quantity' => 10, 'unit_price' => 150000], ...]
-     * اگر نوع سند تأیید لازم نداشته باشد، همان لحظه اعمال می‌شود.
+     * اگر نوع سند تأیید لازم نداشته باشد، یا $approveNow درست باشد (سند خود مدیر انبار)،
+     * همان لحظه و در همان تراکنش تأیید و روی موجودی اعمال می‌شود.
      */
     public function createDocument(
         string $typeCode,
         array $items,
         User $user,
         ?string $notes = null,
-        string $source = 'manual'
+        string $source = 'manual',
+        ?string $counterparty = null,
+        bool $approveNow = false
     ): InventoryTransaction {
         $type = TransactionType::where('code', $typeCode)->where('is_active', true)->first();
 
@@ -38,13 +41,14 @@ class StockService
         $this->validateItems($items);
 
         // همه کار در یک تراکنش: اگر جایی خطا بدهد، هیچ چیز ذخیره نمی‌شود
-        return DB::transaction(function () use ($type, $items, $user, $notes, $source) {
+        return DB::transaction(function () use ($type, $items, $user, $notes, $source, $counterparty, $approveNow) {
             $document = InventoryTransaction::create([
                 'document_number' => (string) Str::uuid(),   // موقت؛ دو خط پایین‌تر عوض می‌شود
                 'document_date' => now()->toDateString(),
                 'transaction_type_id' => $type->id,
                 'status' => 'pending_approval',
                 'source' => $source,
+                'counterparty' => $counterparty,
                 'created_by' => $user->id,
                 'notes' => $notes,
             ]);
@@ -60,7 +64,9 @@ class StockService
                 ]);
             }
 
-            if (! $type->requires_approval) {
+            // تأیید خودکار: نوع سند تأیید نمی‌خواهد، یا ثبت‌کننده خودش تأییدکننده است (مدیر انبار).
+            // اگر تأیید خطا بدهد (مثلاً موجودی کافی نباشد)، کل تراکنش برمی‌گردد و سندی هم ساخته نمی‌شود.
+            if (! $type->requires_approval || $approveNow) {
                 return $this->approve($document, $user);
             }
 
