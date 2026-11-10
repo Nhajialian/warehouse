@@ -60,8 +60,11 @@
             <div class="col-xl-7">
                 <div class="card-soft h-100">
                     <div class="card-head">
-                        <h2>آخرین گردش‌های موجودی</h2>
-                    </div>
+                    <h2>آخرین گردش‌های موجودی</h2>
+                    @if (Route::has('movements.index'))
+                        <a href="{{ route('movements.index') }}">همه گردش‌ها</a>
+                    @endif
+                </div>
                     <div class="table-wrap">
                         <table class="table table-modern">
                             <thead>

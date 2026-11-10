@@ -134,7 +134,12 @@
         </div>
 
         <div class="card-soft">
-            <div class="card-head"><h2>{{ __('گردش‌های اخیر') }}</h2></div>
+            <div class="card-head">
+                <h2>{{ __('گردش‌های اخیر') }}</h2>
+                @if (Route::has('movements.index'))
+                    <a href="{{ route('movements.index', ['product' => $product->sku]) }}">{{ __('همه گردش‌ها') }}</a>
+                @endif
+            </div>
             @forelse ($movements as $movement)
                 <div class="pd-move">
                     <span>

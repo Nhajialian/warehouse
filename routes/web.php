@@ -1,10 +1,13 @@
 <?php
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\MovementController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReservationController;
+use App\Http\Controllers\StockController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -40,6 +43,10 @@ Route::middleware('auth')->group(function () {
         // تأیید و رد اسناد فقط با مدیر انبار
         Route::post('/documents/{document}/approve', [DocumentController::class, 'approve'])->name('documents.approve');
         Route::post('/documents/{document}/reject', [DocumentController::class, 'reject'])->name('documents.reject');
+        
+        // رزروها: فقط نظارت مدیر انبار (تغییر رزرو فقط از راه API)
+        Route::get('/reservations', [ReservationController::class, 'index'])->name('reservations.index');
+        Route::get('/reservations/{reservation}', [ReservationController::class, 'show'])->whereNumber('reservation')->name('reservations.show');
     });
         // کالاها: مدیر انبار و اپراتور هر دو فهرست و جزئیات را می‌بینند
     Route::middleware('role:warehouse_manager,warehouse_operator')->group(function () {
@@ -51,6 +58,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/documents/create', [DocumentController::class, 'create'])->name('documents.create');
         Route::post('/documents', [DocumentController::class, 'store'])->name('documents.store');
         Route::get('/documents/{document}', [DocumentController::class, 'show'])->whereNumber('document')->name('documents.show');
+        
+        // موجودی انبار و دفتر گردش موجودی (فقط خواندنی)
+        Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
+        Route::get('/movements', [MovementController::class, 'index'])->name('movements.index');
     });
 
     // مسیرهای آزمایشی برای تست دسترسی نقش‌ها (بعداً حذف می‌شوند)
