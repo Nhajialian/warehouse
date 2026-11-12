@@ -2,6 +2,7 @@
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\MovementController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CountController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordController;
@@ -62,6 +63,10 @@ Route::middleware('auth')->group(function () {
         // موجودی انبار و دفتر گردش موجودی (فقط خواندنی)
         Route::get('/stock', [StockController::class, 'index'])->name('stock.index');
         Route::get('/movements', [MovementController::class, 'index'])->name('movements.index');
+        
+        // شمارش موجودی: ثبت عدد واقعی قفسه و ساخت سند اصلاح برای مغایرت‌ها
+        Route::get('/counts/create', [CountController::class, 'create'])->name('counts.create');
+        Route::post('/counts', [CountController::class, 'store'])->name('counts.store');
     });
 
     // مسیرهای آزمایشی برای تست دسترسی نقش‌ها (بعداً حذف می‌شوند)

@@ -615,3 +615,12 @@ body {
 .progress-line { height: 6px; margin-top: .25rem; border-radius: 99px; background: #EEF1F6; overflow: hidden; }
 .progress-line span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(135deg, #4F46E5, #0EA5E9); }
 .deadline.soon .progress-line span { background: #F59E0B; }
+
+/* ===== شمارش موجودی ===== */
+.stepper { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .8rem; color: var(--c-muted); }
+.stepper .s { display: flex; align-items: center; gap: .35rem; }
+.stepper .s i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .7rem; font-weight: 700; background: #EEF1F6; color: var(--c-muted); }
+.stepper .s.now i { background: var(--c-primary); color: #fff; }
+.stepper .line { width: 24px; height: 2px; background: var(--c-border); }
+.table-modern tr.row-diff td { background: rgba(254, 243, 226, .45); }
+[hidden] { display: none !important; }

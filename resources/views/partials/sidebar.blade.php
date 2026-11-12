@@ -7,6 +7,7 @@
         ['caption' => 'انبار'],
         ['route' => 'products.index',     'icon' => 'bi-box-seam',           'label' => 'کالاها',             'roles' => ['warehouse_manager', 'warehouse_operator']],
         ['route' => 'stock.index',        'icon' => 'bi-clipboard-data',     'label' => 'موجودی انبار',       'roles' => ['warehouse_manager', 'warehouse_operator']],
+        ['route' => 'counts.create',      'icon' => 'bi-clipboard-check',    'label' => 'شمارش موجودی',       'roles' => ['warehouse_manager', 'warehouse_operator']],
         ['route' => 'categories.index',   'icon' => 'bi-tags',               'label' => 'دسته‌بندی‌ها',       'roles' => ['warehouse_manager']],
         ['route' => 'documents.index',    'icon' => 'bi-file-earmark-text',  'label' => 'اسناد ورود و خروج',  'roles' => ['warehouse_manager', 'warehouse_operator'], 'badge' => 'pending_documents'],
         ['route' => 'movements.index',    'icon' => 'bi-arrow-left-right',   'label' => 'گردش موجودی',        'roles' => ['warehouse_manager', 'warehouse_operator']],

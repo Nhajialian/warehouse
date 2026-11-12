@@ -1,0 +1,134 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\InventoryTransaction;
+use App\Models\Product;
+use App\Models\Unit;
+use App\Models\User;
+use Database\Seeders\BaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class CountPageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected bool $seed = true;
+    protected string $seeder = BaseSeeder::class;
+
+    private function userWithRole(string $role): User
+    {
+        return User::whereHas('role', fn ($q) => $q->where('name', $role))->firstOrFail();
+    }
+
+    private function category(): Category
+    {
+        return Category::firstOrCreate(['name' => 'دسته شمارش'], ['is_active' => true]);
+    }
+
+    private function product(string $sku, int $physical, int $reserved = 0, bool $active = true): Product
+    {
+        $product = Product::create([
+            'sku' => $sku, 'name' => "کالای {$sku}", 'price' => 100000, 'category_id' => $this->category()->id,
+            'unit_id' => Unit::first()->id, 'min_stock' => 2, 'is_active' => $active,
+        ]);
+        $product->forceFill(['physical_stock' => $physical, 'reserved_stock' => $reserved])->saveQuietly();
+
+        return $product;
+    }
+
+    public function test_count_page_shows_active_products_of_category(): void
+    {
+        $this->product('CNT-001', 10);
+        $this->product('CNT-OFF', 5, 0, false);
+
+        foreach (['warehouse_manager', 'warehouse_operator'] as $role) {
+            $this->actingAs($this->userWithRole($role))
+                ->get(route('counts.create', ['category' => $this->category()->id]))
+                ->assertOk()
+                ->assertSee('CNT-001')
+                ->assertDontSee('CNT-OFF');
+        }
+
+        $this->actingAs($this->userWithRole('system_admin'))->get(route('counts.create'))->assertForbidden();
+    }
+
+    public function test_manager_count_creates_both_adjustments_and_fixes_stock_immediately(): void
+    {
+        $short = $this->product('CNT-001', 10);
+        $over = $this->product('CNT-002', 5);
+        $same = $this->product('CNT-003', 7);
+        $notCounted = $this->product('CNT-004', 9);
+        $before = InventoryTransaction::count();
+
+        $this->actingAs($this->userWithRole('warehouse_manager'))->post(route('counts.store'), [
+            'category_id' => $this->category()->id,
+            'counts' => [$short->id => '8', $over->id => '۶', $same->id => '7', $notCounted->id => ''],
+        ])->assertRedirect(route('documents.index', ['tab' => 'all']))->assertSessionHas('success');
+
+        $this->assertSame($before + 2, InventoryTransaction::count());
+        $this->assertSame(8, $short->fresh()->physical_stock);
+        $this->assertSame(6, $over->fresh()->physical_stock);      // ارقام فارسی هم پذیرفته شد
+        $this->assertSame(7, $same->fresh()->physical_stock);
+        $this->assertSame(9, $notCounted->fresh()->physical_stock);
+
+        $codes = InventoryTransaction::latest('id')->take(2)->get()->map(fn ($d) => [$d->type->code, $d->status])->all();
+        $this->assertEqualsCanonicalizing([['adjustment_decrease', 'approved'], ['adjustment_increase', 'approved']], $codes);
+    }
+
+    public function test_operator_count_waits_for_manager_approval(): void
+    {
+        $product = $this->product('CNT-001', 10);
+
+        $this->actingAs($this->userWithRole('warehouse_operator'))->post(route('counts.store'), [
+            'category_id' => $this->category()->id,
+            'counts' => [$product->id => '7'],
+        ])->assertSessionHas('success');
+
+        $document = InventoryTransaction::latest('id')->first();
+        $this->assertSame('adjustment_decrease', $document->type->code);
+        $this->assertSame('pending_approval', $document->status);
+        $this->assertSame(3, $document->items->first()->quantity);
+        $this->assertSame(10, $product->fresh()->physical_stock);   // هنوز تغییر نکرده
+    }
+
+    public function test_equal_count_creates_no_document(): void
+    {
+        $product = $this->product('CNT-001', 10);
+        $before = InventoryTransaction::count();
+
+        $this->actingAs($this->userWithRole('warehouse_manager'))->post(route('counts.store'), [
+            'category_id' => $this->category()->id,
+            'counts' => [$product->id => '10'],
+        ])->assertRedirect(route('counts.create', ['category' => $this->category()->id]))->assertSessionHas('success');
+
+        $this->assertSame($before, InventoryTransaction::count());
+    }
+
+    public function test_count_below_reserved_or_empty_is_rejected(): void
+    {
+        $product = $this->product('CNT-001', 10, 4);
+        $manager = $this->userWithRole('warehouse_manager');
+        $before = InventoryTransaction::count();
+
+        $this->actingAs($manager)->post(route('counts.store'), [
+            'category_id' => $this->category()->id,
+            'counts' => [$product->id => '3'],
+        ])->assertSessionHasErrors("counts.{$product->id}");
+
+        $this->actingAs($manager)->post(route('counts.store'), [
+            'category_id' => $this->category()->id,
+            'counts' => [$product->id => ''],
+        ])->assertSessionHasErrors('counts');
+
+        $this->actingAs($manager)->post(route('counts.store'), [
+            'category_id' => $this->category()->id,
+            'counts' => [$product->id => '-2'],
+        ])->assertSessionHasErrors("counts.{$product->id}");
+
+        $this->assertSame($before, InventoryTransaction::count());
+        $this->assertSame(10, $product->fresh()->physical_stock);
+    }
+}

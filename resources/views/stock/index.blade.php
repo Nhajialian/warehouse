@@ -13,6 +13,9 @@
     </div>
     @if (Route::has('documents.create'))
         <div class="actions">
+                        @if (Route::has('counts.create'))
+                <a class="btn btn-light" href="{{ route('counts.create') }}"><i class="bi bi-clipboard-check"></i> {{ __('شمارش موجودی') }}</a>
+            @endif
             <a class="btn btn-primary" href="{{ route('documents.create', ['type' => 'purchase_receipt']) }}">
                 <i class="bi bi-box-arrow-in-down"></i> {{ __('ثبت ورود کالا') }}
             </a>
