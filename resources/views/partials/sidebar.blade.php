@@ -12,6 +12,7 @@
         ['route' => 'documents.index',    'icon' => 'bi-file-earmark-text',  'label' => 'اسناد ورود و خروج',  'roles' => ['warehouse_manager', 'warehouse_operator'], 'badge' => 'pending_documents'],
         ['route' => 'movements.index',    'icon' => 'bi-arrow-left-right',   'label' => 'گردش موجودی',        'roles' => ['warehouse_manager', 'warehouse_operator']],
         ['route' => 'reservations.index', 'icon' => 'bi-bookmark-check',     'label' => 'رزروها',             'roles' => ['warehouse_manager']],
+        ['route' => 'reports.index',      'icon' => 'bi-bar-chart-line',     'label' => 'گزارش‌ها',           'roles' => ['warehouse_manager']],
         ['caption' => 'مدیریت سیستم'],
         ['route' => 'users.index',        'icon' => 'bi-people',             'label' => 'کاربران و نقش‌ها',   'roles' => ['system_admin']],
         ['route' => 'api-logs.index',     'icon' => 'bi-journal-text',       'label' => 'لاگ API',            'roles' => ['system_admin']],

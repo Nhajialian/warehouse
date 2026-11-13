@@ -7,6 +7,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\StockController;
 use Illuminate\Support\Facades\Route;
@@ -48,6 +49,9 @@ Route::middleware('auth')->group(function () {
         // رزروها: فقط نظارت مدیر انبار (تغییر رزرو فقط از راه API)
         Route::get('/reservations', [ReservationController::class, 'index'])->name('reservations.index');
         Route::get('/reservations/{reservation}', [ReservationController::class, 'show'])->whereNumber('reservation')->name('reservations.show');
+        
+        // گزارش‌ها (پیش‌بینی اتمام، گردش، پرگردش و کم‌گردش، مغایرت و…)
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     });
         // کالاها: مدیر انبار و اپراتور هر دو فهرست و جزئیات را می‌بینند
     Route::middleware('role:warehouse_manager,warehouse_operator')->group(function () {

@@ -99,7 +99,8 @@ class DocumentController extends Controller
             $lines = [];
             $preset = $request->query('product') ? Product::where('sku', $request->query('product'))->first() : null;
             if ($preset) {
-                $lines[] = ['product_id' => $preset->id, 'quantity' => ''];
+                                // &qty= ← تعداد پیشنهادی (مثلاً از گزارش پیش‌بینی اتمام موجودی)
+                $lines[] = ['product_id' => $preset->id, 'quantity' => $request->integer('qty') > 0 ? (string) $request->integer('qty') : ''];
             }
         }
 
