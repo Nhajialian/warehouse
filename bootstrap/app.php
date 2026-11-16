@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+            'active' => \App\Http\Middleware\EnsureUserIsActive::class,
             'api.client' => \App\Http\Middleware\AuthenticateApiClient::class,
             'api.log' => \App\Http\Middleware\LogApiRequest::class,
              'api.json' => \App\Http\Middleware\ReadableJson::class,

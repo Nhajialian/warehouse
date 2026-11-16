@@ -10,6 +10,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\StockController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -21,8 +22,8 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 });
 
-// فقط برای کاربران واردشده
-Route::middleware('auth')->group(function () {
+// فقط برای کاربران واردشده و فعال (کاربری که غیرفعال شود همان لحظه بیرون می‌رود)
+Route::middleware(['auth', 'active'])->group(function ()  {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // تغییر رمز عبور توسط خود کاربر
@@ -71,6 +72,12 @@ Route::middleware('auth')->group(function () {
         // شمارش موجودی: ثبت عدد واقعی قفسه و ساخت سند اصلاح برای مغایرت‌ها
         Route::get('/counts/create', [CountController::class, 'create'])->name('counts.create');
         Route::post('/counts', [CountController::class, 'store'])->name('counts.store');
+    });
+        // کاربران: فقط مدیر سیستم (حذف نداریم؛ غیرفعال‌سازی داریم)
+    Route::middleware('role:system_admin')->group(function () {
+        Route::resource('users', UserController::class)->except(['show', 'destroy']);
+        Route::patch('/users/{user}/toggle', [UserController::class, 'toggle'])->name('users.toggle');
+        Route::put('/users/{user}/password', [UserController::class, 'resetPassword'])->name('users.password');
     });
 
     // مسیرهای آزمایشی برای تست دسترسی نقش‌ها (بعداً حذف می‌شوند)
