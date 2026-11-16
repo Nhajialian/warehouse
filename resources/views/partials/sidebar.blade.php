@@ -15,6 +15,7 @@
         ['route' => 'reports.index',      'icon' => 'bi-bar-chart-line',     'label' => 'گزارش‌ها',           'roles' => ['warehouse_manager']],
         ['caption' => 'مدیریت سیستم'],
         ['route' => 'users.index',        'icon' => 'bi-people',             'label' => 'کاربران و نقش‌ها',   'roles' => ['system_admin']],
+        ['route' => 'api-clients.index',  'icon' => 'bi-plug',               'label' => 'سامانه‌های متصل',    'roles' => ['system_admin']],
         ['route' => 'api-logs.index',     'icon' => 'bi-journal-text',       'label' => 'لاگ API',            'roles' => ['system_admin']],
     ];
 

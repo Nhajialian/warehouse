@@ -1,4 +1,6 @@
 <?php
+use App\Http\Controllers\ApiClientController;
+use App\Http\Controllers\ApiLogController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\MovementController;
 use App\Http\Controllers\CategoryController;
@@ -78,6 +80,15 @@ Route::middleware(['auth', 'active'])->group(function ()  {
         Route::resource('users', UserController::class)->except(['show', 'destroy']);
         Route::patch('/users/{user}/toggle', [UserController::class, 'toggle'])->name('users.toggle');
         Route::put('/users/{user}/password', [UserController::class, 'resetPassword'])->name('users.password');
+        
+        // سامانه‌های متصل (فروشگاه‌ها): توکن API، وب‌هوک، قطع و وصل دسترسی
+        Route::resource('api-clients', ApiClientController::class)->except(['show', 'destroy']);
+        Route::post('/api-clients/{api_client}/token', [ApiClientController::class, 'regenerateToken'])->name('api-clients.token');
+        Route::patch('/api-clients/{api_client}/toggle', [ApiClientController::class, 'toggle'])->name('api-clients.toggle');
+        Route::post('/api-clients/{api_client}/retry', [ApiClientController::class, 'retryFailed'])->name('api-clients.retry');
+
+        // لاگ درخواست‌های API (فقط خواندنی)
+        Route::get('/api-logs', [ApiLogController::class, 'index'])->name('api-logs.index');
     });
 
     // مسیرهای آزمایشی برای تست دسترسی نقش‌ها (بعداً حذف می‌شوند)

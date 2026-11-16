@@ -214,6 +214,9 @@
                 <div class="card-soft h-100">
                     <div class="card-head">
                         <h2>آخرین درخواست‌های API</h2>
+                                                @if (Route::has('api-logs.index'))
+                            <a href="{{ route('api-logs.index') }}">همه درخواست‌ها</a>
+                        @endif
                     </div>
                     <div class="table-wrap">
                         <table class="table table-modern">
@@ -272,6 +275,9 @@
                 <div class="card-soft">
                     <div class="card-head">
                         <h2>کاربران سامانه</h2>
+                                                @if (Route::has('users.index'))
+                            <a href="{{ route('users.index') }}">مدیریت کاربران</a>
+                        @endif
                     </div>
                     @foreach ($users as $u)
                         <div class="list-row">
