@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Http\Resources\CategoryResource;
 use App\Http\Resources\ProductResource;
 use App\Models\ApiClient;
 use App\Models\ApiLog;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\SyncEvent;
 use Illuminate\Support\Facades\Http;
@@ -23,6 +25,8 @@ class SyncService
     public const PRODUCT_CREATED = 'product_created';
     public const PRODUCT_UPDATED = 'product_updated';
     public const STOCK_CHANGED = 'stock_changed';
+    public const CATEGORY_CREATED = 'category_created';
+    public const CATEGORY_UPDATED = 'category_updated';
 
     // فاصله تلاش‌های مجدد (دقیقه) بعد از تلاش ناموفق ۱، ۲، ۳ و ۴؛ تلاش پنجم آخرین است
     private const RETRY_DELAYS = [1, 5, 15, 60];
@@ -60,20 +64,35 @@ class SyncService
      */
     public function record(Product $product, string $type): void
     {
+        $this->store($type, $product->id, fn () => $this->payload($product, $type));
+    }
+
+    /**
+     * رویداد دسته‌بندی (ساخته یا عوض شدن)؛ حتی اگر دسته هیچ کالایی نداشته باشد به فروشگاه می‌رسد.
+     * داده رویداد دقیقاً همان شکلی است که GET /api/v1/categories برای هر دسته برمی‌گرداند.
+     */
+    public function recordCategory(Category $category, string $type): void
+    {
+        $this->store($type, null, fn () => json_decode(json_encode(new CategoryResource($category->fresh())), true));
+    }
+
+    // برای هر فروشگاهی که آدرس وب‌هوک دارد، یک رویداد «در انتظار ارسال» ثبت می‌شود
+    private function store(string $type, ?int $productId, callable $payload): void
+    {
         $clients = ApiClient::where('is_active', true)->whereNotNull('webhook_url')->get();
 
         if ($clients->isEmpty()) {
             return;   // هنوز فروشگاهی برای دریافت تغییرات تعریف نشده
         }
 
-        $payload = $this->payload($product, $type);
+        $data = $payload();
 
         foreach ($clients as $client) {
             SyncEvent::create([
                 'api_client_id' => $client->id,
                 'event_type' => $type,
-                'product_id' => $product->id,
-                'payload' => $payload,
+                'product_id' => $productId,
+                'payload' => $data,
                 'status' => 'pending',
             ]);
         }

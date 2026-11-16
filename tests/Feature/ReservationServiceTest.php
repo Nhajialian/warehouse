@@ -136,6 +136,15 @@ class ReservationServiceTest extends TestCase
         $this->assertFails('product_not_found', fn () => $this->reserve([['sku' => 'DRK-001', 'quantity' => 1]]));
     }
 
+    public function test_product_of_inactive_category_cannot_be_reserved(): void
+    {
+        $product = $this->product('DRK-001');
+        $product->category->update(['is_active' => false]);   // خود کالا فعال است، دسته‌اش نه
+
+        $this->assertFails('product_not_found', fn () => $this->reserve([['sku' => 'DRK-001', 'quantity' => 1]]));
+        $this->assertSame(0, $this->product('DRK-001')->reserved_stock);
+    }
+
     public function test_invalid_items_are_rejected(): void
     {
         $this->assertFails('empty_items', fn () => $this->reserve([]));

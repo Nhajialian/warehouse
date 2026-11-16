@@ -106,6 +106,27 @@ class SyncEventTest extends TestCase
         Category::where('name', 'خوراکی')->first()->update(['is_active' => false]);
 
         $this->assertSame(3, SyncEvent::where('event_type', 'product_updated')->count());
-        $this->assertFalse(SyncEvent::first()->payload['category']['is_active']);
+        $this->assertFalse(SyncEvent::where('event_type', 'product_updated')->first()->payload['category']['is_active']);
+
+        // خود دسته هم جدا و قبل از کالاهایش خبر داده می‌شود
+        $first = SyncEvent::orderBy('id')->first();
+        $this->assertSame('category_updated', $first->event_type);
+        $this->assertSame('خوراکی', $first->payload['name']);
+        $this->assertFalse($first->payload['is_active']);
+    }
+
+    public function test_category_without_products_is_still_sent(): void
+    {
+        $category = Category::create(['name' => 'دسته خالی', 'is_active' => true]);
+
+        $created = SyncEvent::where('event_type', 'category_created')->sole();
+        $this->assertSame($category->id, $created->payload['id']);
+        $this->assertNull($created->product_id);
+
+        $category->update(['is_active' => false]);
+
+        $updated = SyncEvent::where('event_type', 'category_updated')->sole();
+        $this->assertFalse($updated->payload['is_active']);
+        $this->assertSame(0, SyncEvent::where('event_type', 'product_updated')->count());
     }
 }

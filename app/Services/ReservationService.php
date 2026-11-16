@@ -56,10 +56,10 @@ class ReservationService
                     ->get()
                     ->keyBy('sku');
 
-                // همه کالاها باید وجود داشته باشند و فعال باشند
+                // همه کالاها باید وجود داشته باشند و فعال باشند (دسته‌شان هم فعال باشد)
                 foreach (array_keys($items) as $sku) {
                     $product = $products->get($sku);
-                    if (! $product || ! $product->is_active) {
+                    if (! $product || ! $product->is_active || ! $product->category->is_active) {
                         throw new StockOperationException('product_not_found', "کالای {$sku} پیدا نشد یا غیرفعال است.");
                     }
                 }
