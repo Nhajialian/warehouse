@@ -101,6 +101,13 @@ class ReservationService
 
                 return $reservation->load('items.product');
             });
+        } catch (StockOperationException $e) {
+            // نوآوری: رزرو به خاطر کمبود رد شد → هشدار «تقاضای ازدست‌رفته» برای مدیر انبار
+            // (بیرون از تراکنش، چون تراکنش رزرو برگشته است)
+            if ($e->errorCode === 'insufficient_stock') {
+                app(StockAlertService::class)->lostDemand($e->details);
+            }
+            throw $e;
         } catch (UniqueConstraintViolationException $e) {
             // دو درخواست هم‌زمان با یک کلید: دومی به قید unique دیتابیس خورد → نتیجه اولی را برگردان
             $existing = $this->findByKey($client, $idempotencyKey);

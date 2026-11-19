@@ -1,10 +1,13 @@
 <?php
 
 use App\Models\ApiClient;
+use App\Services\BaleBot;
+use App\Services\BaleService;
 use App\Services\ReservationService;
 use App\Services\SyncService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -51,3 +54,99 @@ Artisan::command('store:webhook {client} {url} {token}', function (string $clien
     $apiClient->update(['webhook_url' => $url, 'webhook_token' => $token]);
     $this->info("وب‌هوک «{$client}» تنظیم شد: {$url}");
 })->purpose('Set the webhook URL and token of an API client');
+/*
+|--------------------------------------------------------------------------
+| بات بله مدیر انبار (نوآوری پروژه)
+|--------------------------------------------------------------------------
+*/
+
+// دستور: php artisan bale:send
+// پیام‌های در صف بله (هشدارها) را می‌فرستد؛ ناموفق‌ها بعداً دوباره امتحان می‌شوند
+Artisan::command('bale:send', function (BaleService $bale) {
+    if (! $bale->enabled()) {
+        $this->warn('BALE_BOT_TOKEN در .env تنظیم نشده؛ پیامی فرستاده نشد.');
+
+        return;
+    }
+
+    $count = $bale->sendPending();
+    $this->info("{$count} پیام بله ارسال شد.");
+})->purpose('Send queued Bale bot messages');
+
+Schedule::command('bale:send')->everyMinute()->withoutOverlapping();
+
+// دستور: php artisan bale:webhook        ← آدرس وب‌هوک را به بله معرفی می‌کند (روی هاست، یک بار)
+// دستور: php artisan bale:webhook --delete ← وب‌هوک را حذف می‌کند (برای استفاده از bale:poll روی لپ‌تاپ)
+Artisan::command('bale:webhook {--delete}', function (BaleService $bale) {
+    if (! $bale->enabled()) {
+        $this->error('اول BALE_BOT_TOKEN را در .env بنویسید.');
+
+        return 1;
+    }
+
+    try {
+        if ($this->option('delete')) {
+            $bale->call('deleteWebhook');
+            $this->info('وب‌هوک بله حذف شد.');
+
+            return 0;
+        }
+
+        $secret = (string) config('services.bale.webhook_secret');
+        if (strlen($secret) < 20) {
+            $this->error('BALE_WEBHOOK_SECRET در .env باید یک رشته تصادفی حداقل ۲۰ حرفی باشد.');
+
+            return 1;
+        }
+
+        $url = route('bale.webhook', ['secret' => $secret]);
+        if (! str_starts_with($url, 'https://')) {
+            $this->error("آدرس باید https باشد (APP_URL را بررسی کنید): {$url}");
+
+            return 1;
+        }
+
+        $bale->call('setWebhook', ['url' => $url]);
+        $this->info('وب‌هوک بله تنظیم شد ✅ (آدرس به خاطر امنیت نمایش داده نمی‌شود)');
+    } catch (Throwable $e) {
+        $this->error('خطا: '.$e->getMessage());
+
+        return 1;
+    }
+})->purpose('Register (or delete) the Bale bot webhook');
+
+// دستور: php artisan bale:poll
+// فقط برای لپ‌تاپ (جایی که بله به آن دسترسی ندارد): پیام‌های بات را خودش می‌گیرد. توقف: Ctrl+C
+Artisan::command('bale:poll {--once}', function (BaleService $bale, BaleBot $bot) {
+    if (! $bale->enabled()) {
+        $this->error('اول BALE_BOT_TOKEN را در .env بنویسید.');
+
+        return 1;
+    }
+
+    $this->info('در حال گرفتن پیام‌های بات... (توقف: Ctrl+C)');
+
+    do {
+        try {
+            $updates = $bale->call('getUpdates', ['offset' => Cache::get('bale:offset', 0), 'timeout' => 20], 30);
+        } catch (Throwable $e) {
+            $this->error($e->getMessage());
+            sleep(3);
+
+            continue;
+        }
+
+        foreach ($updates ?? [] as $update) {
+            Cache::forever('bale:offset', $update['update_id'] + 1);
+            $this->line('پیام #'.$update['update_id']);
+            $bot->handle($update);
+        }
+
+        // هشدارهای در صف هم همین‌جا فرستاده شوند (روی لپ‌تاپ cron نداریم)
+        $bale->sendPending();
+
+        if (empty($updates)) {
+            sleep(1);
+        }
+    } while (! $this->option('once'));
+})->purpose('Poll Bale bot updates (local development only)');

@@ -13,6 +13,7 @@
         ['route' => 'movements.index',    'icon' => 'bi-arrow-left-right',   'label' => 'گردش موجودی',        'roles' => ['warehouse_manager', 'warehouse_operator']],
         ['route' => 'reservations.index', 'icon' => 'bi-bookmark-check',     'label' => 'رزروها',             'roles' => ['warehouse_manager']],
         ['route' => 'reports.index',      'icon' => 'bi-bar-chart-line',     'label' => 'گزارش‌ها',           'roles' => ['warehouse_manager']],
+        ['route' => 'alerts.index',       'icon' => 'bi-bell',               'label' => 'هشدارها و بات بله',  'roles' => ['warehouse_manager'], 'badge' => 'open_alerts'],
         ['caption' => 'مدیریت سیستم'],
         ['route' => 'users.index',        'icon' => 'bi-people',             'label' => 'کاربران و نقش‌ها',   'roles' => ['system_admin']],
         ['route' => 'api-clients.index',  'icon' => 'bi-plug',               'label' => 'سامانه‌های متصل',    'roles' => ['system_admin']],
@@ -28,6 +29,10 @@
     $badges = [
         'pending_documents' => $roleName === 'warehouse_manager'
             ? \App\Models\InventoryTransaction::where('status', 'pending_approval')->count()
+            : 0,
+        // هشدارهای باز تأمین موجودی (نوآوری)
+        'open_alerts' => $roleName === 'warehouse_manager' && Route::has('alerts.index')
+            ? \App\Models\StockAlert::open()->count()
             : 0,
     ];
 @endphp

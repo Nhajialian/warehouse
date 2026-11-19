@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\StockAlertService;
 use App\Services\SyncService;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -29,7 +30,11 @@ class Product extends Model
     {
         // هر تغییر کالا یا موجودی، برای ارسال به فروشگاه در sync_events ثبت می‌شود
         static::created(fn (Product $product) => app(SyncService::class)->record($product, SyncService::PRODUCT_CREATED));
-        static::updated(fn (Product $product) => app(SyncService::class)->productUpdated($product));
+        static::updated(function (Product $product) {
+            app(SyncService::class)->productUpdated($product);
+            // نوآوری: هشدار کمبود موجودی برای مدیر انبار (و رفع هشدار با ورود کالا)
+            app(StockAlertService::class)->productChanged($product);
+        });
     }
 
     // موجودی قابل فروش ذخیره نمی‌شود؛ هر بار محاسبه می‌شود: فیزیکی − رزروشده

@@ -20,7 +20,7 @@ class User extends Authenticatable
     protected $fillable = ['name', 'email', 'password', 'role_id', 'is_active'];
 
     // این ستون‌ها در خروجی JSON نمی‌آیند
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'bale_link_code'];
 
     protected function casts(): array
     {
@@ -28,6 +28,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'bale_link_expires_at' => 'datetime',
         ];
     }
 

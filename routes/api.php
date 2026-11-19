@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReservationController;
 use App\Http\Controllers\Api\V1\StockController;
+use App\Http\Controllers\BaleWebhookController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,14 @@ Route::prefix('v1')
         Route::post('/reservations/{id}/finalize', [ReservationController::class, 'finalize'])->whereNumber('id');
         Route::post('/reservations/{id}/release', [ReservationController::class, 'release'])->whereNumber('id');
     });
+
+/*
+| وب‌هوک بات بله (نوآوری): بله پیام‌ها و دکمه‌های مدیر انبار را به این آدرس می‌فرستد.
+| آدرس کامل: POST /api/bale/webhook/{BALE_WEBHOOK_SECRET}
+*/
+Route::post('/bale/webhook/{secret}', BaleWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('bale.webhook');
 
 /*
 | فروشگاه آزمایشی (فقط روی لپ‌تاپ؛ روی هاست وجود ندارد)

@@ -656,3 +656,44 @@ body {
     .app-main { margin: 0 !important; }
     .tbl-view { display: block; } .tbl-view > * { display: block; }
 }
+/* ---------- کاربران و نقش‌ها ---------- */
+a.stat-card.role-on { box-shadow: 0 0 0 2px var(--c-primary); }
+.uf-card { max-width: 900px; }
+.uf-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.25rem; align-items: start; max-width: 1180px; }
+.role-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.role-opt { position: relative; margin: 0; cursor: pointer; }
+.role-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.role-box { display: flex; flex-direction: column; gap: .4rem; height: 100%; padding: .9rem 1rem; border: 1.5px solid var(--c-border-soft); border-radius: 12px; transition: border-color .15s, background .15s; }
+.role-box .stat-icon { width: 36px; height: 36px; font-size: 1rem; }
+.role-box b { font-size: .92rem; }
+.role-box small { color: var(--c-muted); font-size: .76rem; line-height: 1.7; }
+.role-opt:hover .role-box { border-color: #B9C3D6; }
+.role-opt input:checked + .role-box { border-color: var(--c-primary); background: var(--c-primary-soft); }
+.role-opt input:focus-visible + .role-box { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.role-opt input:disabled + .role-box { cursor: not-allowed; opacity: .6; }
+.role-opt input:disabled:checked + .role-box { opacity: 1; }
+.role-opt.is-invalid .role-box { border-color: var(--c-danger); }
+@media (max-width: 1100px) { .uf-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) { .role-pick { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- سامانه‌های متصل و لاگ API ---------- */
+.filter-bar.compact .form-select { width: 175px; }
+.token-reveal { border: 1.5px solid var(--c-warning); background: #FFFBF2; }
+.ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 1.25rem; }
+.ac-card.is-sel { box-shadow: 0 0 0 2px var(--c-primary); }
+.ac-card.is-off .ac-body { opacity: .6; }
+.ac-card .card-head h2 { display: flex; align-items: center; gap: .5rem; }
+.ac-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; padding: 1.1rem 1.25rem; }
+.ac-col { min-width: 0; }
+.ac-title { font-size: .8rem; font-weight: 600; color: var(--c-muted); margin-bottom: .6rem; display: flex; align-items: center; gap: .4rem; }
+.ac-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem .9rem; margin: 0; font-size: .85rem; }
+.ac-meta dt { color: var(--c-muted); font-weight: 400; }
+.ac-meta dd { margin: 0; min-width: 0; }
+.ac-section { border: 1px solid var(--c-border-soft); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
+@media (max-width: 640px) { .ac-body { grid-template-columns: minmax(0, 1fr); } }
+.ac-section input.mono:placeholder-shown { direction: rtl; font-family: inherit; }
+
+/* ---------- هشدارها و بات بله (نوآوری) ---------- */
+.bale-code { font-size: 2rem; font-weight: 700; letter-spacing: .4rem; text-align: center; padding: .75rem; border-radius: 12px; background: var(--c-primary-soft); color: var(--c-primary); }
+.bale-card .card-head h2 i { color: var(--c-primary); }
+.alert-detail { min-width: 200px; }

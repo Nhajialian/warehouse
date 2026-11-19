@@ -173,6 +173,27 @@ class ReportService
     // میانگین خروج روزانه = خروج واقعی بازه ÷ تعداد روز
     // روز تا اتمام      = قابل فروش ÷ میانگین خروج روزانه
     // پیشنهاد سفارش     = (میانگین روزانه × COVER_DAYS) − قابل فروش، اگر مثبت باشد
+    // همان محاسبه برای یک کالا (برای پیام‌های بات بله). daysLeft = null یعنی در این بازه خروجی نداشته
+    public function productForecast(Product $p, int $days = 30): object
+    {
+        $out = (int) $this->outflow(StockMovement::query())
+            ->where('product_id', $p->id)
+            ->where('created_at', '>=', now()->subDays($days))
+            ->sum('on_hand_change');
+
+        $daily = -$out / $days;
+        $available = max($p->available_stock, 0);
+
+        return (object) [
+            'daily' => $daily,
+            'daysLeft' => $daily > 0 ? $available / $daily : null,
+            // بدون سابقه فروش: حداقل تا دو برابر حداقل موجودی
+            'suggest' => $daily > 0
+                ? max((int) ceil($daily * self::COVER_DAYS) - $available, 0)
+                : max($p->min_stock * 2 - $available, 0),
+        ];
+    }
+
     public function forecast(CarbonInterface $from, int $days, ?int $categoryId): Collection
     {
         $out = $this->outflow(StockMovement::query())

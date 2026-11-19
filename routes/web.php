@@ -1,16 +1,17 @@
 <?php
-use App\Http\Controllers\ApiClientController;
-use App\Http\Controllers\ApiLogController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\MovementController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CountController;
+use App\Http\Controllers\ApiClientController;
+use App\Http\Controllers\ApiLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReservationController;
+use App\Http\Controllers\StockAlertController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -25,7 +26,7 @@ Route::middleware('guest')->group(function () {
 });
 
 // فقط برای کاربران واردشده و فعال (کاربری که غیرفعال شود همان لحظه بیرون می‌رود)
-Route::middleware(['auth', 'active'])->group(function ()  {
+Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // تغییر رمز عبور توسط خود کاربر
@@ -55,6 +56,11 @@ Route::middleware(['auth', 'active'])->group(function ()  {
         
         // گزارش‌ها (پیش‌بینی اتمام، گردش، پرگردش و کم‌گردش، مغایرت و…)
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+
+        // نوآوری: هشدارهای تأمین موجودی و اتصال حساب به بات بله
+        Route::get('/alerts', [StockAlertController::class, 'index'])->name('alerts.index');
+        Route::post('/alerts/bale-code', [StockAlertController::class, 'createLinkCode'])->name('alerts.bale-code');
+        Route::delete('/alerts/bale', [StockAlertController::class, 'unlink'])->name('alerts.bale-unlink');
     });
         // کالاها: مدیر انبار و اپراتور هر دو فهرست و جزئیات را می‌بینند
     Route::middleware('role:warehouse_manager,warehouse_operator')->group(function () {
@@ -75,12 +81,13 @@ Route::middleware(['auth', 'active'])->group(function ()  {
         Route::get('/counts/create', [CountController::class, 'create'])->name('counts.create');
         Route::post('/counts', [CountController::class, 'store'])->name('counts.store');
     });
-        // کاربران: فقط مدیر سیستم (حذف نداریم؛ غیرفعال‌سازی داریم)
+
+    // مدیر سیستم: کاربران (حذف نداریم؛ غیرفعال‌سازی داریم)، سامانه‌های متصل و لاگ API
     Route::middleware('role:system_admin')->group(function () {
         Route::resource('users', UserController::class)->except(['show', 'destroy']);
         Route::patch('/users/{user}/toggle', [UserController::class, 'toggle'])->name('users.toggle');
         Route::put('/users/{user}/password', [UserController::class, 'resetPassword'])->name('users.password');
-        
+
         // سامانه‌های متصل (فروشگاه‌ها): توکن API، وب‌هوک، قطع و وصل دسترسی
         Route::resource('api-clients', ApiClientController::class)->except(['show', 'destroy']);
         Route::post('/api-clients/{api_client}/token', [ApiClientController::class, 'regenerateToken'])->name('api-clients.token');
@@ -90,10 +97,4 @@ Route::middleware(['auth', 'active'])->group(function ()  {
         // لاگ درخواست‌های API (فقط خواندنی)
         Route::get('/api-logs', [ApiLogController::class, 'index'])->name('api-logs.index');
     });
-
-    // مسیرهای آزمایشی برای تست دسترسی نقش‌ها (بعداً حذف می‌شوند)
-    Route::get('/admin-test', fn () => 'بخش مدیر سیستم')
-        ->middleware('role:system_admin');
-    Route::get('/manager-test', fn () => 'بخش مدیریت انبار')
-        ->middleware('role:system_admin,warehouse_manager');
 });

@@ -28,6 +28,15 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // بات بله مدیر انبار (نوآوری پروژه). توکن فقط در .env؛ هیچ‌وقت در کد یا گیت.
+    'bale' => [
+        'token' => env('BALE_BOT_TOKEN'),
+        'username' => env('BALE_BOT_USERNAME'),
+        // بخش مخفی آدرس وب‌هوک؛ درخواستی که این بخش را نداشته باشد، ۴۰۴ می‌گیرد
+        'webhook_secret' => env('BALE_WEBHOOK_SECRET'),
+        'api_url' => env('BALE_API_URL', 'https://tapi.bale.ai'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
