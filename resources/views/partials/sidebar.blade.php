@@ -39,7 +39,7 @@
 
 <aside class="sidebar">
     <a href="{{ route('dashboard') }}" class="sidebar-brand">
-        <span class="brand-icon"><i class="bi bi-boxes"></i></span>
+        <span class="brand-icon brand-logo"><img src="{{ asset('images/logo.svg') }}" alt=""></span>
         <span>
             <b>مدیریت انبار</b>
             <small>کنترل موجودی کالا</small>
