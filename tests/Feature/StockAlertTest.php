@@ -134,6 +134,27 @@ class StockAlertTest extends TestCase
         $this->assertSame(1, BaleMessage::count());
     }
 
+    public function test_raising_min_stock_in_product_form_alerts(): void
+    {
+        $product = $this->product('DRK-001');   // ۱۲۰ عدد، حداقل ۲۰
+        $data = [
+            'name' => $product->name, 'brand' => $product->brand, 'category_id' => $product->category_id,
+            'unit_id' => $product->unit_id, 'short_description' => $product->short_description,
+            'description' => $product->description, 'price' => (int) $product->price,
+            'discount_percent' => $product->discount_percent, 'min_stock' => 150, 'is_active' => 1,
+        ];
+
+        $this->actingAs($this->manager())->put(route('products.update', $product), $data)
+            ->assertRedirect(route('products.index'));
+
+        $this->assertNotNull($this->alert('DRK-001', StockAlert::LOW_STOCK));
+        $this->assertStringContainsString('DRK-001', BaleMessage::sole()->text);
+
+        // ذخیره دوباره، پیام تکراری نمی‌فرستد
+        $this->put(route('products.update', $product), $data + ['name' => $product->name.' ۲']);
+        $this->assertSame(1, BaleMessage::count());
+    }
+
     public function test_receipt_resolves_alerts(): void
     {
         $this->reserve('FOD-002', 20, 'k1');

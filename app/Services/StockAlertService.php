@@ -39,10 +39,21 @@ class StockAlertService
                 $this->resolve($product);
             }
 
-            if (! $product->wasChanged(['physical_stock', 'reserved_stock', 'min_stock', 'is_active'])) {
-                return;
+            if ($product->wasChanged(['physical_stock', 'reserved_stock', 'min_stock', 'is_active'])) {
+                $this->check($product);
             }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
 
+    /**
+     * بررسی کمبود یک کالا. برای جاهایی که کالا بدون رویداد مدل ذخیره می‌شود
+     * (مثل فرم ویرایش کالا که حداقل موجودی را عوض می‌کند) مستقیم صدا زده می‌شود.
+     */
+    public function check(Product $product): void
+    {
+        try {
             if ($product->is_active && $product->available_stock <= $product->min_stock) {
                 $this->lowStock($product);
             }

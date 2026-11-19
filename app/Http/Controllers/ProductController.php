@@ -6,6 +6,7 @@ use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Unit;
+use App\Services\StockAlertService;
 use App\Services\SyncService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -136,6 +137,10 @@ class ProductController extends Controller
             if ($changed) {
                 app(SyncService::class)->record($product, SyncService::PRODUCT_UPDATED);
             }
+
+            // نوآوری: اگر با عوض شدن حداقل موجودی کالا کم‌موجود شد، هشدار برای مدیر انبار
+            // (ذخیره بالا بدون رویداد مدل است، پس بررسی هشدار را این‌جا خودمان صدا می‌زنیم)
+            app(StockAlertService::class)->check($product);
         });
 
         return redirect()->route('products.index')
