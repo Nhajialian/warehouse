@@ -165,8 +165,8 @@ class BaleBot
 
     private function askQuantity(string $chatId, ?Product $product): void
     {
-        if (! $product) {
-            $this->bale->reply($chatId, 'کالا پیدا نشد.');
+        if (! $product || ! $product->is_active) {
+            $this->bale->reply($chatId, 'کالا پیدا نشد یا غیرفعال است.');
 
             return;
         }
@@ -187,6 +187,11 @@ class BaleBot
 
         if (! $product) {
             $this->bale->reply($chatId, '❌ کالایی با این کد پیدا نشد. نمونه درست: ورود BDW-001 50');
+
+            return;
+        }
+        if (! $product->is_active) {
+            $this->bale->reply($chatId, "❌ کالای {$product->sku} غیرفعال است و ورود برایش ثبت نمی‌شود.");
 
             return;
         }

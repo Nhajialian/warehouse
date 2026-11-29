@@ -80,9 +80,10 @@ class ImportCatalog extends Command
         $minStock = (int) $this->option('min-stock');
         $missingImages = [];
         $stockItems = [];
+        $inactiveIds = [];
 
         // ---------- ۳. وارد کردن، همه در یک تراکنش ----------
-        DB::transaction(function () use ($categories, $products, $imagesDir, $minStock, &$missingImages, &$stockItems, $stock, $manager) {
+        DB::transaction(function () use ($categories, $products, $imagesDir, $minStock, &$missingImages, &$stockItems, &$inactiveIds, $stock, $manager) {
             // دسته‌ها با همان شماره‌ای که فروشگاه می‌شناسد
             foreach ($categories as $c) {
                 Category::forceCreate([
@@ -109,8 +110,13 @@ class ImportCatalog extends Command
                     'category_id' => $p->category_id,
                     'unit_id' => $unit->id,
                     'min_stock' => $minStock,
-                    'is_active' => (bool) $p->is_active,
+                    'is_active' => true,   // بعد از ثبت موجودی اولیه، وضعیت واقعی اعمال می‌شود
                 ]);
+                if (! $p->is_active) {
+                    $inactiveIds[$product->id] = false;
+                } elseif (! $product->category->is_active) {
+                    $inactiveIds[$product->id] = true;   // فقط به خاطر دسته
+                }
 
                 // مشخصات فنی: ستون‌های جدا در جدول فروشگاه → جدول product_specifications انبار (فرم نرمال اول)
                 $order = 0;
@@ -151,6 +157,10 @@ class ImportCatalog extends Command
             if ($stockItems !== []) {
                 $document = $stock->createDocument('purchase_receipt', $stockItems, $manager, self::NOTE);
                 $stock->approve($document, $manager);
+            }
+
+            foreach ($inactiveIds as $id => $byCategory) {
+                Product::whereKey($id)->update(['is_active' => false, 'deactivated_by_category' => $byCategory]);
             }
         });
 

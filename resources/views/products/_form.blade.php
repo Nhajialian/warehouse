@@ -235,6 +235,7 @@
                         <span></span>
                     </label>
                 </div>
+                @error('is_active')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
             </div>
         </div>
 

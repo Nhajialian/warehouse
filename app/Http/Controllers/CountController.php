@@ -24,17 +24,16 @@ class CountController extends Controller
 
     public function create(Request $request)
     {
-        // فقط دسته‌هایی که کالای فعال دارند
-        $categories = Category::whereHas('products', fn ($q) => $q->where('is_active', true))
-            ->withCount(['products' => fn ($q) => $q->where('is_active', true)])
+        // دسته‌هایی که کالای قابل شمارش دارند
+        $categories = Category::whereHas('products', fn ($q) => $this->countable($q))
+            ->withCount(['products' => fn ($q) => $this->countable($q)])
             ->orderBy('name')
             ->get();
 
         $category = $categories->firstWhere('id', (int) old('category_id', $request->query('category'))) ?? $categories->first();
 
         $products = $category
-            ? Product::where('category_id', $category->id)
-                ->where('is_active', true)
+            ? $this->countable(Product::where('category_id', $category->id))
                 ->with(['unit:id,name', 'images' => fn ($q) => $q->limit(1)])
                 ->orderBy('name')
                 ->get()
@@ -51,9 +50,8 @@ class CountController extends Controller
         $isManager = $user->role->name === 'warehouse_manager';
         $category = Category::findOrFail($request->validated('category_id'));
 
-        // فقط کالاهای فعال همین دسته پذیرفته می‌شوند
-        $products = Product::where('category_id', $category->id)
-            ->where('is_active', true)
+        // فقط کالاهای قابل شمارش همین دسته پذیرفته می‌شوند
+        $products = $this->countable(Product::where('category_id', $category->id))
             ->whereIn('id', array_keys($request->validated('counts')))
             ->get()
             ->keyBy('id');
@@ -99,5 +97,11 @@ class CountController extends Controller
         return redirect()->route('documents.index', ['tab' => 'all'])
             ->with('success', $message)
             ->with('highlight', $documents->first()->id);
+    }
+
+    // قابل شمارش: کالای فعال، یا کالای غیرفعالی که هنوز موجودی دارد
+    private function countable($query)
+    {
+        return $query->where(fn ($q) => $q->where('is_active', true)->orWhere('physical_stock', '>', 0));
     }
 }

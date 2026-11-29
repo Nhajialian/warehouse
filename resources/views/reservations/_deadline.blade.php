@@ -15,5 +15,5 @@
         <span class="text-warning small">{{ __('در انتظار آزادسازی خودکار') }}</span>
     @endif
 @else
-    <span class="text-muted-2 small text-nowrap">{{ Fa::when($reservation->finalized_at ?? $reservation->released_at) }}</span>
+    <span class="text-muted-2 small text-nowrap">{{ __('پایان:') }} {{ Fa::when($reservation->finalized_at ?? $reservation->released_at) }}</span>
 @endif

@@ -27,6 +27,18 @@ class Category extends Model
             // اول خود دسته (تا دسته بدون کالا هم به فروشگاه برسد)
             $sync->recordCategory($category, SyncService::CATEGORY_UPDATED);
 
+            // غیرفعال شدن دسته: کالاهای فعالش هم غیرفعال و علامت‌گذاری می‌شوند.
+            // فعال شدن دوباره: فقط همان‌هایی برمی‌گردند که به خاطر دسته غیرفعال شده بودند.
+            if ($category->wasChanged('is_active')) {
+                if ($category->is_active) {
+                    $category->products()->where('deactivated_by_category', true)
+                        ->update(['is_active' => true, 'deactivated_by_category' => false]);
+                } else {
+                    $category->products()->where('is_active', true)
+                        ->update(['is_active' => false, 'deactivated_by_category' => true]);
+                }
+            }
+
             $category->products()->update(['updated_at' => now()]);
 
             // و برای هر کالای این دسته، رویداد «تغییر کالا» برای ارسال به فروشگاه ثبت می‌شود

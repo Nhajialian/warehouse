@@ -42,13 +42,15 @@ class CountPageTest extends TestCase
     public function test_count_page_shows_active_products_of_category(): void
     {
         $this->product('CNT-001', 10);
-        $this->product('CNT-OFF', 5, 0, false);
+        $this->product('CNT-OFF', 0, 0, false);   // غیرفعال و بدون موجودی: نمایش داده نمی‌شود
+        $this->product('CNT-LEFT', 5, 0, false);  // غیرفعال ولی در قفسه موجود: قابل شمارش
 
         foreach (['warehouse_manager', 'warehouse_operator'] as $role) {
             $this->actingAs($this->userWithRole($role))
                 ->get(route('counts.create', ['category' => $this->category()->id]))
                 ->assertOk()
                 ->assertSee('CNT-001')
+                ->assertSee('CNT-LEFT')
                 ->assertDontSee('CNT-OFF');
         }
 

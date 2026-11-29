@@ -77,6 +77,8 @@ class DocumentController extends Controller
 
         // همه کالاها برای جستجوی سریع در خود صفحه (بدون رفت‌وبرگشت به سرور)
         $products = Product::with(['unit:id,name', 'images' => fn ($q) => $q->limit(1)])
+            // فرم ورود فقط کالاهای فعال؛ فرم خروج همه (برای ضایعات، مصرف داخلی و انتقالِ کالای غیرفعال)
+            ->when(! $isIssue, fn ($q) => $q->where('is_active', true))
             ->orderBy('sku')
             ->get()
             ->map(fn (Product $p) => [
@@ -97,7 +99,7 @@ class DocumentController extends Controller
         $lines = old('items');
         if ($lines === null) {
             $lines = [];
-            $preset = $request->query('product') ? Product::where('sku', $request->query('product'))->first() : null;
+            $preset = $request->query('product') ? Product::where('sku', $request->query('product'))->when(! $isIssue, fn ($q) => $q->where('is_active', true))->first() : null;
             if ($preset) {
                                 // &qty= ← تعداد پیشنهادی (مثلاً از گزارش پیش‌بینی اتمام موجودی)
                 $lines[] = ['product_id' => $preset->id, 'quantity' => $request->integer('qty') > 0 ? (string) $request->integer('qty') : ''];

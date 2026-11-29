@@ -23,6 +23,7 @@ class Product extends Model
             'reserved_stock' => 'integer',
             'min_stock' => 'integer',
             'is_active' => 'boolean',
+            'deactivated_by_category' => 'boolean',
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Product;
+use App\Services\StockService;
 use App\Support\Fa;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,6 +38,23 @@ class DocumentRequest extends FormRequest
     public function after(): array
     {
         return [
+            // کالای غیرفعال: ورود کالا و فروش حضوری ندارد
+            function (Validator $validator) {
+                if ($validator->errors()->isNotEmpty() || ! in_array($this->input('type'), StockService::BLOCKED_FOR_INACTIVE, true)) {
+                    return;
+                }
+
+                $inactive = Product::whereIn('id', collect($this->input('items'))->pluck('product_id'))
+                    ->where('is_active', false)->pluck('name', 'id');
+
+                foreach ($this->input('items') as $i => $item) {
+                    if ($inactive->has((int) $item['product_id'])) {
+                        $validator->errors()->add("items.$i.product_id", __('«:name» غیرفعال است؛ ورود کالا و فروش حضوری برایش ثبت نمی‌شود.', [
+                            'name' => $inactive[(int) $item['product_id']],
+                        ]));
+                    }
+                }
+            },
             function (Validator $validator) {
                 if ($validator->errors()->isNotEmpty() || ! in_array($this->input('type'), self::ISSUE_TYPES, true)) {
                     return;

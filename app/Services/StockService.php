@@ -17,6 +17,10 @@ use Illuminate\Support\Str;
  */
 class StockService
 {
+    // برای کالای غیرفعال فقط این دو نوع بسته‌اند (ورود تازه و فروش).
+    // ضایعات، مصرف داخلی، انتقال و اصلاح موجودی باز می‌مانند تا موجودی باقی‌مانده قفسه درست بماند.
+    public const BLOCKED_FOR_INACTIVE = ['purchase_receipt', 'offline_sale'];
+
     /**
      * ساخت سند ورود یا خروج.
      * $items نمونه: [['product_id' => 1, 'quantity' => 10, 'unit_price' => 150000], ...]
@@ -39,6 +43,10 @@ class StockService
         }
 
         $this->validateItems($items);
+
+        if (in_array($typeCode, self::BLOCKED_FOR_INACTIVE, true)) {
+            $this->ensureProductsActive(array_column($items, 'product_id'));
+        }
 
         // همه کار در یک تراکنش: اگر جایی خطا بدهد، هیچ چیز ذخیره نمی‌شود
         return DB::transaction(function () use ($type, $items, $user, $notes, $source, $counterparty, $approveNow) {
@@ -108,6 +116,11 @@ class StockService
                     throw new StockOperationException('product_not_found', 'کالای سند پیدا نشد.');
                 }
 
+                // ممکن است کالا بعد از ثبت سند غیرفعال شده باشد (ردیف کالا قفل است)
+                if (! $product->is_active && in_array($document->type->code, self::BLOCKED_FOR_INACTIVE, true)) {
+                    throw new StockOperationException('inactive_product', "کالای {$product->sku} غیرفعال است؛ ورود کالا و فروش حضوری برایش ثبت نمی‌شود.");
+                }
+
                 // خروج فقط از «موجودی قابل فروش»؛ موجودی رزروشده سفارش‌های فروشگاه دست نمی‌خورد
                 if ($direction === 'out' && $item->quantity > $product->available_stock) {
                     throw new StockOperationException(
@@ -164,6 +177,15 @@ class StockService
 
             return $document;
         });
+    }
+
+    private function ensureProductsActive(array $productIds): void
+    {
+        $inactive = Product::whereIn('id', $productIds)->where('is_active', false)->value('sku');
+
+        if ($inactive !== null) {
+            throw new StockOperationException('inactive_product', "کالای {$inactive} غیرفعال است؛ ورود کالا و فروش حضوری برایش ثبت نمی‌شود.");
+        }
     }
 
     private function validateItems(array $items): void

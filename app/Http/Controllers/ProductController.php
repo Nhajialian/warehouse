@@ -120,6 +120,11 @@ class ProductController extends Controller
             $changed = Model::withoutEvents(function () use ($request, $product) {
                 $product->fill($request->productData());
                 $infoChanged = $product->isDirty();
+
+                // اگر مدیر دسته کالا را عوض کند یا خودش فعالش کند، علامت «غیرفعال به خاطر دسته» پاک می‌شود
+                if ($product->isDirty('category_id') || $product->is_active) {
+                    $product->deactivated_by_category = false;
+                }
                 $product->save();
 
                 $specsChanged = $this->syncSpecifications($product, $request->specifications());

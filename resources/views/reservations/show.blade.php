@@ -92,7 +92,7 @@
                 <div class="kv"><span>{{ __('شماره سفارش') }}</span><b class="mono">{{ $reservation->external_order_id }}</b></div>
                 <div class="kv"><span>{{ __('ثبت') }}</span><b>{{ Fa::date($reservation->created_at, true) }}</b></div>
                 @if ($reservation->status === 'active')
-                    <div class="kv"><span>{{ __('مهلت پرداخت') }}</span><b>@include('reservations._deadline')</b></div>
+                    <div class="kv"><span>{{ __('مهلت پرداخت') }}</span><b>@if ($reservation->status === 'active') @include('reservations._deadline') @else {{ \App\Support\Fa::date($reservation->expires_at, true) }} @endif</b></div>
                 @else
                     <div class="kv"><span>{{ __('زمان :s', ['s' => __($status[0])]) }}</span><b>{{ Fa::date($reservation->finalized_at ?? $reservation->released_at, true) }}</b></div>
                 @endif
