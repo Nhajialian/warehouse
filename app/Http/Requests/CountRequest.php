@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\InventoryTransactionItem;
 use App\Models\Product;
 use App\Support\Fa;
 use Illuminate\Foundation\Http\FormRequest;
@@ -55,10 +56,20 @@ class CountRequest extends FormRequest
 
                 $products = Product::whereIn('id', array_keys($this->input('counts')))->get()->keyBy('id');
 
+                // کالاهایی که سند اصلاحِ «در انتظار تأیید» دارند
+                $pending = InventoryTransactionItem::whereIn('product_id', $products->keys())
+                    ->whereHas('transaction', fn ($q) => $q->where('status', 'pending_approval')
+                        ->whereHas('type', fn ($t) => $t->whereIn('code', ['adjustment_increase', 'adjustment_decrease'])))
+                    ->pluck('product_id')
+                    ->flip();
+
                 foreach ($this->input('counts') as $id => $counted) {
                     $product = $products->get($id);
                     if (! $product) {
                         $validator->errors()->add("counts.$id", __('کالا پیدا نشد.'));
+                    } elseif ((int) $counted !== $product->physical_stock && $pending->has($product->id)) {
+                        // ثبت دوباره یعنی همان اختلاف دو بار روی موجودی اعمال شود
+                        $validator->errors()->add("counts.$id", __('برای این کالا یک سند اصلاح در انتظار تأیید است؛ اول باید تأیید یا رد شود.'));
                     } elseif ((int) $counted < $product->reserved_stock) {
                         $validator->errors()->add("counts.$id", __('کمتر از رزرو فعال (:n) است؛ اول سفارش‌های رزروشده این کالا را بررسی کنید.', [
                             'n' => Fa::number($product->reserved_stock),

@@ -219,7 +219,9 @@ class BaleBot
         // pull = خواندن و پاک کردن؛ تأیید دوم چیزی پیدا نمی‌کند
         $data = Cache::pull('bale:confirm:'.$nonce);
 
-        if (! $data || $data['chat_id'] !== $chatId || $data['user_id'] !== $user->id) {
+        // Cache::add اتمی است: اگر دو درخواست هم‌زمان برسند، فقط یکی از آن‌ها ادامه می‌دهد
+        if (! $data || $data['chat_id'] !== $chatId || $data['user_id'] !== $user->id
+            || ! Cache::add('bale:used:'.$nonce, true, now()->addMinutes(self::STATE_MINUTES))) {
             $this->bale->reply($chatId, 'این درخواست قبلاً انجام شده یا زمانش گذشته است.');
 
             return;

@@ -22,8 +22,12 @@ class StockController extends Controller
 
         $skus = array_column($validated['items'], 'sku');
 
-        // فقط کالاهای فعال؛ کالای ناموجود یا غیرفعال یعنی موجودی صفر
-        $products = Product::whereIn('sku', $skus)->where('is_active', true)->get()->keyBy('sku');
+        // فقط کالاهای فعالِ دسته‌های فعال (همان شرط رزرو)؛ بقیه یعنی موجودی صفر
+        $products = Product::whereIn('sku', $skus)
+            ->where('is_active', true)
+            ->whereHas('category', fn ($q) => $q->where('is_active', true))
+            ->get()
+            ->keyBy('sku');
 
         $result = array_map(function ($item) use ($products) {
             $available = $products->get($item['sku'])?->available_stock ?? 0;

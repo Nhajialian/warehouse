@@ -16,17 +16,24 @@ class UserSeeder extends Seeder
         $manager = Role::where('name', 'warehouse_manager')->firstOrFail();
         $operator = Role::where('name', 'warehouse_operator')->firstOrFail();
 
-        // کاربرهای آزمایشی با رمز 12345678 (فقط برای محیط توسعه؛ قبل از استقرار حذف یا عوض می‌شوند)
+        // رمز 12345678 فقط در محیط توسعه و تست؛ در بقیه محیط‌ها رمز تصادفی ساخته و یک بار نمایش داده می‌شود
         $users = [
             ['name' => 'مدیر سیستم', 'email' => 'admin@warehouse.test', 'role_id' => $admin->id],
             ['name' => 'مدیر انبار', 'email' => 'manager@warehouse.test', 'role_id' => $manager->id],
             ['name' => 'اپراتور انبار', 'email' => 'operator@warehouse.test', 'role_id' => $operator->id],
         ];
         foreach ($users as $u) {
-            User::updateOrCreate(
+            $password = app()->environment(['local', 'testing']) ? '12345678' : Str::random(16);
+
+            // firstOrCreate: اجرای دوباره، رمز کاربر موجود را عوض نمی‌کند
+            $user = User::firstOrCreate(
                 ['email' => $u['email']],
-                $u + ['password' => Hash::make('12345678'), 'is_active' => true]
+                $u + ['password' => Hash::make($password), 'is_active' => true]
             );
+
+            if ($user->wasRecentlyCreated && ! app()->environment(['local', 'testing'])) {
+                $this->command?->warn("رمز {$u['email']} (فقط همین یک بار): {$password}");
+            }
         }
 
         // کاربر سیستمی: صاحب اسنادی که خودکار از API ساخته می‌شوند. غیرفعال است و رمز تصادفی دارد، پس کسی نمی‌تواند با آن وارد شود.

@@ -163,6 +163,21 @@ class ApiClientPageTest extends TestCase
         $this->assertSame(0, $event->attempts);
     }
 
+    public function test_retry_sends_current_data_not_the_old_snapshot(): void
+    {
+        $client = $this->store();
+        $client->update(['webhook_url' => 'https://shop.example.ir/api/events', 'webhook_token' => 'x']);
+        $product = \App\Models\Product::where('sku', 'DRK-001')->firstOrFail();
+        $event = SyncEvent::create([
+            'api_client_id' => $client->id, 'event_type' => 'stock_changed', 'product_id' => $product->id,
+            'payload' => ['sku' => 'DRK-001', 'available_stock' => 999], 'status' => 'failed', 'attempts' => 5,
+        ]);
+
+        $this->actingAs($this->admin())->post(route('api-clients.retry', $client))->assertSessionHas('success');
+
+        $this->assertSame($product->available_stock, $event->fresh()->payload['available_stock']);
+    }
+
     public function test_api_log_page_filters(): void
     {
         $client = $this->store();

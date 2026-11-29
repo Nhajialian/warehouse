@@ -131,10 +131,7 @@ class ApiClientController extends Controller
     // رویدادهای ناموفق دوباره در صف ارسال قرار می‌گیرند (مثلاً بعد از رفع مشکل سایت مقابل)
     public function retryFailed(ApiClient $apiClient)
     {
-        $count = $apiClient->syncEvents()
-            ->where('status', 'failed')
-            ->where(fn ($q) => $q->whereNull('last_error')->orWhere('last_error', '!=', 'webhook_removed'))
-            ->update(['status' => 'pending', 'attempts' => 0, 'next_retry_at' => null]);
+        $count = app(\App\Services\SyncService::class)->requeueFailed($apiClient);
 
         return redirect()->route('api-clients.index')
             ->with('success', __(':n رویداد دوباره در صف ارسال قرار گرفت؛ حداکثر تا یک دقیقه دیگر ارسال می‌شود.', ['n' => Fa::number($count)]))

@@ -131,4 +131,19 @@ class CountPageTest extends TestCase
         $this->assertSame($before, InventoryTransaction::count());
         $this->assertSame(10, $product->fresh()->physical_stock);
     }
+
+    public function test_second_adjustment_is_blocked_while_one_is_pending(): void
+    {
+        $product = $this->product('CNT-001', 10);
+        $operator = $this->userWithRole('warehouse_operator');
+        $data = ['category_id' => $this->category()->id, 'counts' => [$product->id => '7']];
+
+        $this->actingAs($operator)->post(route('counts.store'), $data)->assertSessionHas('success');
+        $before = InventoryTransaction::count();
+
+        $this->actingAs($operator)->post(route('counts.store'), $data)
+            ->assertSessionHasErrors("counts.{$product->id}");
+
+        $this->assertSame($before, InventoryTransaction::count());
+    }
 }

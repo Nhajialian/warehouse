@@ -9,6 +9,7 @@ use App\Models\ApiLog;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\SyncEvent;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -108,6 +109,51 @@ class SyncService
         $fresh = Product::with(['category', 'unit', 'images', 'specifications'])->find($product->id);
 
         return json_decode(json_encode(new ProductResource($fresh)), true);
+    }
+
+    /**
+     * رویدادهای ناموفق را دوباره در صف می‌گذارد، با داده «فعلی».
+     * ممکن است بعد از شکست آن‌ها خبر تازه‌تری رسیده باشد؛ ارسال داده قدیمی،
+     * عدد یا اطلاعات فروشگاه را به عقب برمی‌گرداند.
+     */
+    public function requeueFailed(ApiClient $client): int
+    {
+        return DB::transaction(function () use ($client) {
+            $events = $client->syncEvents()
+                ->where('status', 'failed')
+                ->where(fn ($q) => $q->whereNull('last_error')->orWhere('last_error', '!=', 'webhook_removed'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($events as $event) {
+                $event->update([
+                    'payload' => $this->currentPayload($event) ?? $event->payload,
+                    'status' => 'pending',
+                    'attempts' => 0,
+                    'next_retry_at' => null,
+                ]);
+            }
+
+            return $events->count();
+        });
+    }
+
+    private function currentPayload(SyncEvent $event): ?array
+    {
+        if ($event->product_id) {
+            $product = Product::find($event->product_id);
+
+            return $product ? $this->payload($product, $event->event_type) : null;
+        }
+
+        if (in_array($event->event_type, [self::CATEGORY_CREATED, self::CATEGORY_UPDATED], true)) {
+            $category = Category::find($event->payload['id'] ?? null);
+
+            return $category ? json_decode(json_encode(new CategoryResource($category)), true) : null;
+        }
+
+        return null;
     }
 
     /**

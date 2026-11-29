@@ -71,7 +71,7 @@ class StockService
             }
 
             return $document->load(['items', 'type']);
-        });
+        }, 3);
     }
 
     /**
@@ -140,7 +140,7 @@ class StockService
             ]);
 
             return $document->fresh(['items', 'type']);
-        });
+        }, 3);
     }
 
     /**
