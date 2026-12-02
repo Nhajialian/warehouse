@@ -165,8 +165,8 @@ class BaleBot
 
     private function askQuantity(string $chatId, ?Product $product): void
     {
-        if (! $product) {
-            $this->bale->reply($chatId, 'کالا پیدا نشد.');
+        if (! $product || ! $product->is_active) {
+            $this->bale->reply($chatId, 'کالا پیدا نشد یا غیرفعال است.');
 
             return;
         }
@@ -187,6 +187,11 @@ class BaleBot
 
         if (! $product) {
             $this->bale->reply($chatId, '❌ کالایی با این کد پیدا نشد. نمونه درست: ورود BDW-001 50');
+
+            return;
+        }
+        if (! $product->is_active) {
+            $this->bale->reply($chatId, "❌ کالای {$product->sku} غیرفعال است و ورود برایش ثبت نمی‌شود.");
 
             return;
         }
@@ -219,7 +224,9 @@ class BaleBot
         // pull = خواندن و پاک کردن؛ تأیید دوم چیزی پیدا نمی‌کند
         $data = Cache::pull('bale:confirm:'.$nonce);
 
-        if (! $data || $data['chat_id'] !== $chatId || $data['user_id'] !== $user->id) {
+        // Cache::add اتمی است: اگر دو درخواست هم‌زمان برسند، فقط یکی از آن‌ها ادامه می‌دهد
+        if (! $data || $data['chat_id'] !== $chatId || $data['user_id'] !== $user->id
+            || ! Cache::add('bale:used:'.$nonce, true, now()->addMinutes(self::STATE_MINUTES))) {
             $this->bale->reply($chatId, 'این درخواست قبلاً انجام شده یا زمانش گذشته است.');
 
             return;

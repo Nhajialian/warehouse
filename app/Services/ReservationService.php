@@ -47,14 +47,23 @@ class ReservationService
             return $this->replay($existing, $orderId, $items);
         }
 
+        // شناسه کالاها را بیرون از تراکنش می‌گیریم تا قفل‌گذاری، مثل بقیه عملیات، روی کلید اصلی باشد
+        $productIds = Product::whereIn('sku', array_keys($items))->pluck('id');
+
         try {
-            return DB::transaction(function () use ($client, $orderId, $items, $idempotencyKey, $ttlMinutes) {
+            return DB::transaction(function () use ($client, $orderId, $items, $idempotencyKey, $ttlMinutes, $productIds) {
                 // قفل کالاها به ترتیب id (جلوگیری از قفل متقابل)
-                $products = Product::whereIn('sku', array_keys($items))
+                $products = Product::whereIn('id', $productIds)
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get()
                     ->keyBy('sku');
+
+                // بررسی دوباره کلید بعد از گرفتن قفل: اگر درخواست هم‌زمان با همین کلید زودتر تمام شده باشد،
+                // همان رزرو برگردانده می‌شود (وگرنه ممکن بود به اشتباه «موجودی کافی نیست» بدهیم)
+                if ($existing = $this->findByKey($client, $idempotencyKey)) {
+                    return $this->replay($existing, $orderId, $items);
+                }
 
                 // همه کالاها باید وجود داشته باشند و فعال باشند (دسته‌شان هم فعال باشد)
                 foreach (array_keys($items) as $sku) {
@@ -100,7 +109,7 @@ class ReservationService
                 }
 
                 return $reservation->load('items.product');
-            });
+            }, 3);   // اگر دیتابیس بن‌بست (deadlock) تشخیص دهد، تراکنش تا ۳ بار اجرا می‌شود
         } catch (StockOperationException $e) {
             // نوآوری: رزرو به خاطر کمبود رد شد → هشدار «تقاضای ازدست‌رفته» برای مدیر انبار
             // (بیرون از تراکنش، چون تراکنش رزرو برگشته است)
@@ -172,7 +181,7 @@ class ReservationService
             $reservation->update(['status' => 'finalized', 'finalized_at' => now()]);
 
             return $reservation->load('items.product');
-        });
+        }, 3);
     }
 
     /**
@@ -196,7 +205,7 @@ class ReservationService
             $reservation->update(['status' => 'released', 'released_at' => now()]);
 
             return $reservation->load('items.product');
-        });
+        }, 3);
     }
 
     /**
@@ -225,7 +234,7 @@ class ReservationService
                 $reservation->update(['status' => 'expired', 'released_at' => now()]);
 
                 return 1;
-            });
+            }, 3);
         }
 
         return $count;

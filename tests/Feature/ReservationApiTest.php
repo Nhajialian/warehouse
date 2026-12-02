@@ -189,6 +189,16 @@ class ReservationApiTest extends TestCase
         $this->assertSame(0, StockReservation::count());
     }
 
+    public function test_stock_check_treats_inactive_category_as_unavailable(): void
+    {
+        Product::where('sku', 'DRK-001')->firstOrFail()->category->update(['is_active' => false]);
+
+        $this->api()->postJson('/api/v1/stock/check', ['items' => [['sku' => 'DRK-001', 'quantity' => 1]]])
+            ->assertOk()
+            ->assertJsonPath('data.0.available_stock', 0)
+            ->assertJsonPath('data.0.is_available', false);
+    }
+
     public function test_persian_text_is_readable_in_json(): void
     {
         $content = $this->api()->getJson('/api/v1/products/DRK-001')->getContent();

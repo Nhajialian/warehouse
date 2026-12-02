@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CategoryRequest;
 use App\Models\Category;
+use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
@@ -46,11 +47,12 @@ class CategoryController extends Controller
     // ذخیره دسته جدید و برگشت به فهرست
     public function store(CategoryRequest $request)
     {
-        $category = Category::create([
+        // دسته و رویداد همگام‌سازی‌اش در یک تراکنش ثبت می‌شوند (الگوی Outbox)
+        $category = DB::transaction(fn () => Category::create([
             'name' => $request->validated('name'),
             'description' => $request->validated('description'),
             'is_active' => $request->boolean('is_active'),
-        ]);
+        ]));
 
         return redirect()->route('categories.index')
             ->with('success', __('دسته «:name» اضافه شد.', ['name' => $category->name]))
@@ -85,11 +87,11 @@ class CategoryController extends Controller
     // ذخیره تغییرات و برگشت به فهرست
     public function update(CategoryRequest $request, Category $category)
     {
-        $category->update([
+        DB::transaction(fn () => $category->update([
             'name' => $request->validated('name'),
             'description' => $request->validated('description'),
             'is_active' => $request->boolean('is_active'),
-        ]);
+        ]));
 
         return redirect()->route('categories.index')
             ->with('success', __('تغییرات دسته «:name» ذخیره شد.', ['name' => $category->name]))
@@ -99,7 +101,7 @@ class CategoryController extends Controller
     // فعال یا غیرفعال کردن دسته (از خود جدول فهرست)
     public function toggle(Category $category)
     {
-        $category->update(['is_active' => ! $category->is_active]);
+        DB::transaction(fn () => $category->update(['is_active' => ! $category->is_active]));
 
         $message = $category->is_active
             ? __('دسته «:name» دوباره فعال شد.', ['name' => $category->name])

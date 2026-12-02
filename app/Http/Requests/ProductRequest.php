@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Category;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -72,6 +73,11 @@ class ProductRequest extends FormRequest
         return [
             function (Validator $validator) {
                 $product = $this->route('product');
+
+                if ($this->boolean('is_active')
+                    && Category::whereKey($this->input('category_id'))->where('is_active', false)->exists()) {
+                    $validator->errors()->add('is_active', __('دسته این کالا غیرفعال است؛ اول دسته را فعال کنید.'));
+                }
                 $current = $product ? $product->images()->whereNotIn('id', $this->input('remove_images', []))->count() : 0;
                 $new = count($this->file('images', []));
 

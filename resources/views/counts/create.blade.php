@@ -37,7 +37,7 @@
 @endif
 
 @if (! $category)
-    <div class="card-soft"><div class="empty-state"><i class="bi bi-box-seam"></i>{{ __('هنوز کالای فعالی برای شمارش وجود ندارد.') }}</div></div>
+    <div class="card-soft"><div class="empty-state"><i class="bi bi-box-seam"></i>{{ __('هنوز کالایی برای شمارش وجود ندارد.') }}</div></div>
 @else
 <div class="pf-grid">
     <div class="card-soft">
@@ -84,7 +84,7 @@
                                         @else
                                             <span class="thumb empty"><i class="bi bi-box-seam"></i></span>
                                         @endif
-                                        <span><b>{{ $product->name }}</b><small class="mono">{{ $product->sku }}</small></span>
+                                        <span><b>{{ $product->name }}</b><small class="mono">{{ $product->sku }}</small>@unless ($product->is_active)<small class="text-warning">{{ __('غیرفعال') }}</small>@endunless</span>
                                     </span>
                                 </td>
                                 <td class="num">

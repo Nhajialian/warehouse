@@ -42,13 +42,15 @@ class CountPageTest extends TestCase
     public function test_count_page_shows_active_products_of_category(): void
     {
         $this->product('CNT-001', 10);
-        $this->product('CNT-OFF', 5, 0, false);
+        $this->product('CNT-OFF', 0, 0, false);   // غیرفعال و بدون موجودی: نمایش داده نمی‌شود
+        $this->product('CNT-LEFT', 5, 0, false);  // غیرفعال ولی در قفسه موجود: قابل شمارش
 
         foreach (['warehouse_manager', 'warehouse_operator'] as $role) {
             $this->actingAs($this->userWithRole($role))
                 ->get(route('counts.create', ['category' => $this->category()->id]))
                 ->assertOk()
                 ->assertSee('CNT-001')
+                ->assertSee('CNT-LEFT')
                 ->assertDontSee('CNT-OFF');
         }
 
@@ -130,5 +132,20 @@ class CountPageTest extends TestCase
 
         $this->assertSame($before, InventoryTransaction::count());
         $this->assertSame(10, $product->fresh()->physical_stock);
+    }
+
+    public function test_second_adjustment_is_blocked_while_one_is_pending(): void
+    {
+        $product = $this->product('CNT-001', 10);
+        $operator = $this->userWithRole('warehouse_operator');
+        $data = ['category_id' => $this->category()->id, 'counts' => [$product->id => '7']];
+
+        $this->actingAs($operator)->post(route('counts.store'), $data)->assertSessionHas('success');
+        $before = InventoryTransaction::count();
+
+        $this->actingAs($operator)->post(route('counts.store'), $data)
+            ->assertSessionHasErrors("counts.{$product->id}");
+
+        $this->assertSame($before, InventoryTransaction::count());
     }
 }
