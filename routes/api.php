@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\V1\App\AuthController as AppAuthController;
+use App\Http\Controllers\Api\V1\App\DocumentController as AppDocumentController;
+use App\Http\Controllers\Api\V1\App\ProductController as AppProductController;
+use App\Http\Controllers\Api\V1\App\CategoryController as AppCategoryController;
+use App\Http\Controllers\Api\V1\App\MovementController as AppMovementController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReservationController;
@@ -34,6 +39,39 @@ Route::prefix('v1')
         Route::post('/reservations/{id}/finalize', [ReservationController::class, 'finalize'])->whereNumber('id');
         Route::post('/reservations/{id}/release', [ReservationController::class, 'release'])->whereNumber('id');
     });
+
+/*
+| مسیرهای API برای اپ کاربران پنل (ورود با ایمیل و رمز، ثبت و تأیید سند).
+| آدرس کامل: /api/v1/app/...   ← با توکن شخصی کاربر (نه توکن فروشگاه)
+|
+|   login   ← حداکثر ۵ تلاش در دقیقه برای هر IP
+|   api.user ← بررسی توکن شخصی و فعال بودن کاربر
+|   role    ← همان نقش‌های پنل: اپراتور و مدیر انبار ثبت می‌کنند، فقط مدیر انبار تأیید یا رد می‌کند
+*/
+Route::prefix('v1/app')->middleware(['api.json', 'api.log'])->group(function () {
+    Route::post('/auth/login', [AppAuthController::class, 'login'])->middleware('throttle:5,1');
+
+    Route::middleware(['api.user', 'throttle:120,1'])->group(function () {
+        Route::get('/auth/me', [AppAuthController::class, 'me']);
+        Route::post('/auth/logout', [AppAuthController::class, 'logout']);
+        Route::post('/auth/change-password', [AppAuthController::class, 'changePassword'])->middleware('throttle:5,1');
+
+        Route::middleware('role:warehouse_manager,warehouse_operator')->group(function () {
+            Route::get('/products', [AppProductController::class, 'index']);
+            Route::get('/categories', [AppCategoryController::class, 'index']);
+            Route::get('/movements', [AppMovementController::class, 'index']);
+            Route::get('/document-types', [AppDocumentController::class, 'types']);
+            Route::get('/documents', [AppDocumentController::class, 'index']);
+            Route::get('/documents/{document}', [AppDocumentController::class, 'show'])->whereNumber('document');
+            Route::post('/documents', [AppDocumentController::class, 'store']);
+        });
+
+        Route::middleware('role:warehouse_manager')->group(function () {
+            Route::post('/documents/{document}/approve', [AppDocumentController::class, 'approve'])->whereNumber('document');
+            Route::post('/documents/{document}/reject', [AppDocumentController::class, 'reject'])->whereNumber('document');
+        });
+    });
+});
 
 /*
 | وب‌هوک بات بله (نوآوری): بله پیام‌ها و دکمه‌های مدیر انبار را به این آدرس می‌فرستد.

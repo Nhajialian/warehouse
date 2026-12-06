@@ -25,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.client' => \App\Http\Middleware\AuthenticateApiClient::class,
             'api.log' => \App\Http\Middleware\LogApiRequest::class,
              'api.json' => \App\Http\Middleware\ReadableJson::class,
+            'api.user' => \App\Http\Middleware\AuthenticateUserToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -57,6 +58,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) use ($apiError) {
             if ($request->is('api/*')) {
                 return $apiError('too_many_requests', 'تعداد درخواست‌ها بیش از حد مجاز است.', 429);
+            }
+        });
+
+        // abort(403, ...) یک HttpException با کد ۴۰۳ می‌سازد؛ فقط همین را به قالب ثابت API تبدیل می‌کنیم
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) use ($apiError) {
+            if ($request->is('api/*') && $e->getStatusCode() === 403) {
+                return $apiError('forbidden', $e->getMessage() ?: 'شما به این بخش دسترسی ندارید.', 403);
             }
         });
 
