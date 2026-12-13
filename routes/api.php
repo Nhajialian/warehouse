@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReservationController;
 use App\Http\Controllers\Api\V1\StockController;
+use App\Http\Controllers\Api\V1\StoreStatusController;
 use App\Http\Controllers\BaleWebhookController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -31,6 +32,10 @@ Route::prefix('v1')
         Route::get('/products/{sku}', [ProductController::class, 'show']);
 
         Route::get('/categories', [CategoryController::class, 'index']);
+
+        // فروشگاه اعلام می‌کند کالا/دسته را در سایت خودش فعال یا غیرفعال کرده (فقط اطلاع‌رسانی به انبار)
+        Route::patch('/products/{sku}/store-status', [StoreStatusController::class, 'product']);
+        Route::patch('/categories/{id}/store-status', [StoreStatusController::class, 'category'])->whereNumber('id');
 
         Route::post('/stock/check', [StockController::class, 'check']);
 

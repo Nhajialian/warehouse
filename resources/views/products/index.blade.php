@@ -91,6 +91,9 @@
                                 @endif
                                 <span>
                                     <b>{{ $product->name }}</b>
+                                    @unless ($product->store_is_active)
+                                        <span class="badge-soft badge-warning-soft" title="{{ __('فروشگاه این کالا را در سایت خودش غیرفعال کرده است') }}">{{ __('غیرفعال در فروشگاه') }}</span>
+                                    @endunless
                                     <small>
                                         <span class="mono">{{ $product->sku }}</span>
                                         @if ($product->brand) · {{ $product->brand }} @endif

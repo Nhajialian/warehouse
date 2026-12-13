@@ -11,7 +11,11 @@ class Category extends Model
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return [
+            'is_active' => 'boolean',
+            'store_is_active' => 'boolean',
+            'store_status_changed_at' => 'datetime',
+        ];
     }
 
     protected static function booted(): void

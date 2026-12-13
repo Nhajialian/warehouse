@@ -36,6 +36,9 @@
             <span class="mono">{{ $product->sku }}</span>
             @if ($product->brand) · {{ $product->brand }} @endif
             · <span class="badge-soft {{ $statusClass }}">{{ $statusLabel }}</span>
+            @unless ($product->store_is_active)
+                <span class="badge-soft badge-warning-soft">{{ __('غیرفعال در فروشگاه') }}</span>
+            @endunless
         </p>
     </div>
     <div class="actions">

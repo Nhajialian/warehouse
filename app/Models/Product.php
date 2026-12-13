@@ -24,6 +24,8 @@ class Product extends Model
             'min_stock' => 'integer',
             'is_active' => 'boolean',
             'deactivated_by_category' => 'boolean',
+            'store_is_active' => 'boolean',
+            'store_status_changed_at' => 'datetime',
         ];
     }
 

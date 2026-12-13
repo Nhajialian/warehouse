@@ -62,6 +62,9 @@
 
                                 <span>
                                     <b>{{ $category->name }}</b>
+                                    @unless ($category->store_is_active)
+                                        <span class="badge-soft badge-warning-soft" title="{{ __('فروشگاه این دسته را در سایت خودش غیرفعال کرده است') }}">{{ __('غیرفعال در فروشگاه') }}</span>
+                                    @endunless
                                     @if ($category->description)
                                         <span class="d-block small text-muted-2">{{ $category->description }}</span>
                                     @endif

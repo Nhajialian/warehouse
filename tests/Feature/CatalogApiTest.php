@@ -98,4 +98,50 @@ class CatalogApiTest extends TestCase
             ->assertJsonPath('meta.total', 3)
             ->assertJsonPath('data.0.category.is_active', false);
     }
+
+    // فروشگاه کالا را در سایت خودش غیرفعال می‌کند: فقط ستون فروشگاه عوض می‌شود، نه وضعیت انبار
+    public function test_store_can_mark_product_inactive_without_touching_warehouse_status(): void
+    {
+        $product = Product::where('sku', 'DRK-001')->first();
+        $before = $product->updated_at;
+        $eventsBefore = \App\Models\SyncEvent::count();
+
+        $this->api()->patchJson('/api/v1/products/DRK-001/store-status', ['is_active' => false])
+            ->assertOk()
+            ->assertJson(['success' => true, 'data' => ['sku' => 'DRK-001', 'store_is_active' => false]]);
+
+        $product->refresh();
+        $this->assertFalse($product->store_is_active);
+        $this->assertNotNull($product->store_status_changed_at);
+        $this->assertTrue($product->is_active);                         // وضعیت انبار دست‌نخورده
+        $this->assertEquals($before, $product->updated_at);              // updated_since تغییر نمی‌کند
+        $this->assertSame($eventsBefore, \App\Models\SyncEvent::count()); // رویداد برگشتی ساخته نشد
+
+        $this->api()->patchJson('/api/v1/products/DRK-001/store-status', ['is_active' => true])->assertOk();
+        $this->assertTrue($product->fresh()->store_is_active);
+    }
+
+    public function test_store_can_mark_category_inactive_without_deactivating_its_products(): void
+    {
+        $category = Category::first();
+        $activeProducts = $category->products()->where('is_active', true)->count();
+
+        $this->api()->patchJson("/api/v1/categories/{$category->id}/store-status", ['is_active' => false])
+            ->assertOk()
+            ->assertJson(['data' => ['id' => $category->id, 'store_is_active' => false]]);
+
+        $this->assertFalse($category->fresh()->store_is_active);
+        $this->assertTrue($category->fresh()->is_active);
+        $this->assertSame($activeProducts, $category->products()->where('is_active', true)->count());
+    }
+
+    public function test_store_status_validates_input_and_unknown_items(): void
+    {
+        $this->api()->patchJson('/api/v1/products/DRK-001/store-status', [])->assertStatus(422);
+        $this->api()->patchJson('/api/v1/products/DRK-001/store-status', ['is_active' => 'maybe'])->assertStatus(422);
+        $this->api()->patchJson('/api/v1/products/NOPE-999/store-status', ['is_active' => false])->assertNotFound();
+        $this->api()->patchJson('/api/v1/categories/999999/store-status', ['is_active' => false])->assertNotFound();
+        // withToken در همین آزمون روی درخواست‌های بعدی هم می‌ماند؛ برای درخواست بدون توکن هدرها را پاک می‌کنیم
+        $this->flushHeaders()->patchJson('/api/v1/products/DRK-001/store-status', ['is_active' => false])->assertStatus(401);
+    }
 }
