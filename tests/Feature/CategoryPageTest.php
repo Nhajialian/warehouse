@@ -100,6 +100,18 @@ class CategoryPageTest extends TestCase
             ->assertSee('شیشه‌پاک‌کن و کف‌شوی');
     }
 
+    public function test_inactive_categories_are_hidden_unless_requested(): void
+    {
+        Category::create(['name' => 'دسته فعال آزمایشی', 'is_active' => true]);
+        Category::create(['name' => 'دسته غیرفعال آزمایشی', 'is_active' => false]);
+
+        $this->actingAs($this->manager())->get(route('categories.index'))
+            ->assertSee('دسته فعال آزمایشی')->assertDontSee('دسته غیرفعال آزمایشی');
+
+        $this->actingAs($this->manager())->get(route('categories.index', ['show_inactive' => 1]))
+            ->assertSee('دسته فعال آزمایشی')->assertSee('دسته غیرفعال آزمایشی');
+    }
+
     public function test_index_shows_product_thumbnails(): void
     {
         $category = Category::create(['name' => 'شوینده ظروف', 'is_active' => true]);

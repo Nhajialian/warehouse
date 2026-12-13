@@ -12,6 +12,11 @@
         <p>{{ __('گروه‌بندی کالاهای انبار.') }}</p>
     </div>
     <div class="actions">
+        {{-- نمایش یا پنهان کردن دسته‌های غیرفعال (پیش‌فرض: پنهان) --}}
+        <a class="btn btn-light" href="{{ route('categories.index', $showInactive ? [] : ['show_inactive' => 1]) }}">
+            <i class="bi {{ $showInactive ? 'bi-eye-slash' : 'bi-eye' }}"></i>
+            {{ $showInactive ? __('پنهان کردن غیرفعال‌ها') : __('نمایش غیرفعال‌ها') }}
+        </a>
         <a class="btn btn-primary" href="{{ route('categories.create') }}">
             <i class="bi bi-plus-lg"></i> {{ __('دسته جدید') }}
         </a>
@@ -73,6 +78,7 @@
                         </td>
                         <td>
                             <form method="POST" action="{{ route('categories.toggle', $category) }}">
+                                @if ($showInactive)<input type="hidden" name="show_inactive" value="1">@endif
                                 @csrf
                                 @method('PATCH')
                                 <label class="switch">

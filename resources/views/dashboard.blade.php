@@ -41,16 +41,17 @@
     @if ($mode === 'warehouse')
         {{-- ================= داشبورد مدیر انبار و اپراتور ================= --}}
         <div class="row g-3 mb-4">
-            @foreach ([['bi-box-seam', 'tone-primary', $stats['activeProducts'], 'کالاهای فعال', 'از ' . Fa::number($stats['allProducts']) . ' کالای ثبت‌شده'], ['bi-exclamation-triangle', 'tone-warning', $stats['lowStock'], 'کالاهای کم‌موجودی', 'قابل فروش ≤ حداقل موجودی'], ['bi-bookmark-check', 'tone-info', $stats['activeReservations'], 'رزروهای فعال', Fa::number($stats['reservedQuantity']) . ' عدد کالا رزرو شده'], ['bi-hourglass-split', 'tone-danger', $stats['pendingDocuments'], $isManager ? 'اسناد منتظر تأیید' : 'اسناد من در انتظار تأیید', $isManager ? 'نیاز به بررسی شما' : 'پس از تأیید مدیر اعمال می‌شود']] as [$icon, $tone, $value, $label, $note])
+            @foreach ([['bi-box-seam', 'tone-primary', $stats['activeProducts'], 'کالاهای فعال', 'از ' . Fa::number($stats['allProducts']) . ' کالای ثبت‌شده', route('products.index')], ['bi-exclamation-triangle', 'tone-warning', $stats['lowStock'], 'کالاهای کم‌موجودی', 'قابل فروش ≤ حداقل موجودی', route('products.index', ['tab' => 'low'])], ['bi-bookmark-check', 'tone-info', $stats['activeReservations'], 'رزروهای فعال', Fa::number($stats['reservedQuantity']) . ' عدد کالا رزرو شده', $isManager ? route('reservations.index', ['tab' => 'active']) : null], ['bi-hourglass-split', 'tone-danger', $stats['pendingDocuments'], $isManager ? 'اسناد منتظر تأیید' : 'اسناد من در انتظار تأیید', $isManager ? 'نیاز به بررسی شما' : 'پس از تأیید مدیر اعمال می‌شود', route('documents.index', ['tab' => 'pending'])]] as [$icon, $tone, $value, $label, $note, $link])
                 <div class="col-sm-6 col-xl-3">
-                    <div class="card-soft stat-card h-100">
+                    {{-- اگر آدرس صفحه مقصد داده شده باشد، کل کارت لینک است --}}
+                    @if ($link)<a href="{{ $link }}" class="card-soft stat-card h-100 text-decoration-none" style="color: inherit">@else<div class="card-soft stat-card h-100">@endif
                         <span class="stat-icon {{ $tone }}"><i class="bi {{ $icon }}"></i></span>
                         <div>
                             <div class="stat-value">{{ Fa::number($value) }}</div>
                             <div class="stat-label">{{ $label }}</div>
                             <div class="stat-note">{{ $note }}</div>
                         </div>
-                    </div>
+                    @if ($link)</a>@else</div>@endif
                 </div>
             @endforeach
         </div>
@@ -187,16 +188,17 @@
     @else
         {{-- ================= داشبورد مدیر سیستم ================= --}}
         <div class="row g-3 mb-4">
-            @foreach ([['bi-people', 'tone-primary', $stats['activeUsers'], 'کاربران فعال', 'حساب‌های قابل ورود'], ['bi-activity', 'tone-info', $stats['apiToday'], 'درخواست API امروز', 'میانگین پاسخ ' . Fa::number($stats['avgDuration']) . ' میلی‌ثانیه'], ['bi-arrow-repeat', 'tone-success', $stats['pendingEvents'], 'رویداد در صف ارسال', 'تغییراتی که هنوز به فروشگاه نرسیده'], ['bi-cloud-slash', 'tone-danger', $stats['failedEvents'], 'ارسال ناموفق', 'پس از ۵ تلاش ارسال نشده']] as [$icon, $tone, $value, $label, $note])
+            @foreach ([['bi-people', 'tone-primary', $stats['activeUsers'], 'کاربران فعال', 'حساب‌های قابل ورود', route('users.index')], ['bi-activity', 'tone-info', $stats['apiToday'], 'درخواست API امروز', 'میانگین پاسخ ' . Fa::number($stats['avgDuration']) . ' میلی‌ثانیه', route('api-logs.index')], ['bi-arrow-repeat', 'tone-success', $stats['pendingEvents'], 'رویداد در صف ارسال', 'تغییراتی که هنوز به فروشگاه نرسیده', route('api-clients.index')], ['bi-cloud-slash', 'tone-danger', $stats['failedEvents'], 'ارسال ناموفق', 'پس از ۵ تلاش ارسال نشده', route('api-clients.index')]] as [$icon, $tone, $value, $label, $note, $link])
                 <div class="col-sm-6 col-xl-3">
-                    <div class="card-soft stat-card h-100">
+                    {{-- اگر آدرس صفحه مقصد داده شده باشد، کل کارت لینک است --}}
+                    @if ($link)<a href="{{ $link }}" class="card-soft stat-card h-100 text-decoration-none" style="color: inherit">@else<div class="card-soft stat-card h-100">@endif
                         <span class="stat-icon {{ $tone }}"><i class="bi {{ $icon }}"></i></span>
                         <div>
                             <div class="stat-value">{{ Fa::number($value) }}</div>
                             <div class="stat-label">{{ $label }}</div>
                             <div class="stat-note">{{ $note }}</div>
                         </div>
-                    </div>
+                    @if ($link)</a>@else</div>@endif
                 </div>
             @endforeach
         </div>

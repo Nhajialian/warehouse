@@ -74,6 +74,10 @@ class ProductPageTest extends TestCase
 
         $this->actingAs($manager)->get(route('products.index', ['tab' => 'inactive']))
             ->assertSee('TST-OFF')->assertDontSee('TST-OK');
+
+        // زبانه «همه» کالای غیرفعال را نشان نمی‌دهد
+        $this->actingAs($manager)->get(route('products.index'))
+            ->assertSee('TST-OK')->assertDontSee('TST-OFF');
     }
 
     public function test_category_filter(): void

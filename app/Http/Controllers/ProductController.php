@@ -245,7 +245,8 @@ class ProductController extends Controller
             'out' => $query->where('is_active', true)
                 ->whereRaw('physical_stock - reserved_stock <= 0'),
             'inactive' => $query->where('is_active', false),
-            default => $query,
+            // «همه» فقط کالاهای فعال را نشان می‌دهد؛ غیرفعال‌ها در زبانه «غیرفعال» هستند
+            default => $query->where('is_active', true),
         };
     }
 }

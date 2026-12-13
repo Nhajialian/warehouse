@@ -4,14 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CategoryRequest;
 use App\Models\Category;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
     // صفحه فهرست همه دسته‌ها
-    public function index()
+    public function index(Request $request)
     {
+        // پیش‌فرض: فقط دسته‌های فعال؛ با ?show_inactive=1 غیرفعال‌ها هم دیده می‌شوند
+        $showInactive = $request->boolean('show_inactive');
+
         $categories = Category::query()
+            ->when(! $showInactive, fn ($q) => $q->where('is_active', true))
             ->withCount([
                 'products',
                 // کالاهای فعالی که موجودی قابل فروششان به حداقل رسیده
@@ -29,7 +34,7 @@ class CategoryController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('categories.index', compact('categories'));
+        return view('categories.index', compact('categories', 'showInactive'));
     }
 
     // صفحه فرم خالی برای دسته جدید
@@ -99,7 +104,7 @@ class CategoryController extends Controller
     }
 
     // فعال یا غیرفعال کردن دسته (از خود جدول فهرست)
-    public function toggle(Category $category)
+    public function toggle(Request $request, Category $category)
     {
         DB::transaction(fn () => $category->update(['is_active' => ! $category->is_active]));
 
@@ -107,7 +112,8 @@ class CategoryController extends Controller
             ? __('دسته «:name» دوباره فعال شد.', ['name' => $category->name])
             : __('دسته «:name» غیرفعال شد؛ :count کالای آن دیگر برای فروش نمایش داده نمی‌شوند.', ['name' => $category->name, 'count' => $category->products()->count()]);
 
-        return redirect()->route('categories.index')
+        // اگر کاربر در حالت «نمایش غیرفعال‌ها» بود، همان حالت حفظ می‌شود
+        return redirect()->route('categories.index', $request->boolean('show_inactive') ? ['show_inactive' => 1] : [])
             ->with('success', $message)
             ->with('highlight', $category->id);
     }

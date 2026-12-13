@@ -80,4 +80,20 @@ class DashboardTest extends TestCase
         $this->assertContains('LOW-RESERVED', $low);
         $this->assertNotContains('OK-STOCK', $low);
     }
+
+    // کارت‌های آماری داشبورد به صفحه مربوطه لینک دارند؛ اپراتور به رزروها (فقط مدیر) لینک ندارد
+    public function test_stat_cards_link_to_their_pages(): void
+    {
+        $manager = User::factory()->withRole('warehouse_manager')->create();
+        $this->actingAs($manager)->get(route('dashboard'))
+            ->assertSee(route('products.index', ['tab' => 'low']), false)
+            ->assertSee(route('reservations.index', ['tab' => 'active']), false)
+            ->assertSee(route('documents.index', ['tab' => 'pending']), false);
+
+        $operator = User::factory()->withRole('warehouse_operator')->create();
+        $this->actingAs($operator)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee(route('products.index', ['tab' => 'low']), false)
+            ->assertDontSee(route('reservations.index', ['tab' => 'active']), false);
+    }
 }
