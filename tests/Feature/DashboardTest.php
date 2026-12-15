@@ -96,4 +96,22 @@ class DashboardTest extends TestCase
             ->assertSee(route('products.index', ['tab' => 'low']), false)
             ->assertDontSee(route('reservations.index', ['tab' => 'active']), false);
     }
+
+    // نمودار حلقه‌ای: ناموجود و کم‌موجودی جدا شمرده می‌شوند و بقیه «موجود» است
+    public function test_stock_donut_splits_available_low_and_out(): void
+    {
+        $base = Product::where('is_active', true)->count();
+        $this->product('DON-OK', physical: 50, reserved: 0, min: 5);
+        $this->product('DON-LOW', physical: 10, reserved: 7, min: 5);   // قابل فروش ۳ ≤ ۵
+        $this->product('DON-OUT', physical: 4, reserved: 4, min: 5);    // قابل فروش ۰
+
+        $manager = User::factory()->withRole('warehouse_manager')->create();
+        $stats = $this->actingAs($manager)->get(route('dashboard'))->assertOk()->assertSee('stock-donut', false)->viewData('stats');
+
+        $this->assertSame($base + 3, $stats['activeProducts']);
+        $this->assertGreaterThanOrEqual(1, $stats['outStock']);
+        $this->assertGreaterThanOrEqual(1, $stats['lowOnlyStock']);
+        // ناموجود جزو کم‌موجودی کارت بالا هم حساب می‌شود، ولی در نمودار جدا شمرده می‌شود
+        $this->assertSame($stats['lowStock'], $stats['lowOnlyStock'] + $stats['outStock']);
+    }
 }

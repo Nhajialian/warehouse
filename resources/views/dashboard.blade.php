@@ -21,6 +21,34 @@
 @endphp
 
 @section('content')
+    <style>
+        /* حلقه با انیمیشن رسم شدن (در مرورگرهای قدیمی فقط بدون انیمیشن نمایش داده می‌شود) */
+        @property --sweep { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
+        @keyframes donut-sweep { from { --sweep: 0%; } to { --sweep: 100%; } }
+        .stock-card { position: relative; overflow: hidden; }
+        .stock-card::after { content: ""; position: absolute; width: 220px; height: 220px; left: -80px; top: -90px; border-radius: 50%; background: radial-gradient(circle, rgba(99, 102, 241, .13), transparent 70%); pointer-events: none; }
+        .stock-summary { padding: 1rem 1.25rem 0; font-size: .9rem; color: #6B7280; }
+        .stock-summary b { font-size: 1.05rem; color: #059669; }
+        .stock-donut-wrap { display: flex; align-items: center; gap: 1.5rem; padding: 1rem 1.25rem 1.4rem; flex-wrap: wrap; justify-content: center; }
+        .stock-donut { position: relative; width: 168px; height: 168px; flex-shrink: 0; display: grid; place-items: center; transition: transform .3s ease; filter: drop-shadow(0 8px 18px rgba(79, 70, 229, .18)); }
+        .stock-donut:hover { transform: scale(1.04) rotate(-3deg); }
+        .stock-donut::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ring);
+            -webkit-mask: radial-gradient(farthest-side, transparent 66%, #000 67%), conic-gradient(#000 var(--sweep), transparent 0);
+            -webkit-mask-composite: source-in;
+            mask: radial-gradient(farthest-side, transparent 66%, #000 67%), conic-gradient(#000 var(--sweep), transparent 0);
+            mask-composite: intersect;
+            animation: donut-sweep 1.1s cubic-bezier(.22, .8, .3, 1) both; }
+        .stock-donut-hole { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+        .stock-donut-hole b { font-size: 2rem; background: linear-gradient(135deg, #4F46E5, #0EA5E9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .stock-donut-hole small { font-size: .74rem; color: #6B7280; }
+        .stock-donut-legend { list-style: none; margin: 0; padding: 0; min-width: 170px; flex: 1; display: grid; gap: .5rem; }
+        .stock-donut-legend a { display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem; border-radius: .8rem; text-decoration: none; color: inherit; background: var(--soft); transition: transform .2s ease, box-shadow .2s ease; }
+        .stock-donut-legend a:hover { transform: translateX(-4px); box-shadow: 0 6px 16px rgba(15, 27, 45, .08); }
+        .stock-donut-legend .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; background: var(--c); box-shadow: 0 0 0 4px var(--soft); }
+        .stock-donut-legend .lbl { flex: 1; font-size: .9rem; font-weight: 500; }
+        .stock-donut-legend .pct { font-size: .75rem; color: #6B7280; }
+        .stock-donut-legend b { color: var(--c); font-size: 1.05rem; min-width: 2ch; text-align: end; }
+    </style>
     <div class="page-header">
         <div>
             <h1>سلام، {{ auth()->user()->name }}</h1>
@@ -118,7 +146,70 @@
                 </div>
             </div>
 
-            <div class="col-xl-5 d-flex flex-column gap-3">
+            {{-- در صفحه بزرگ این ستون (نمودار و هشدارها) سمت راست و بالای دید قرار می‌گیرد --}}
+            <div class="col-xl-5 d-flex flex-column gap-3 order-xl-first">
+                {{-- وضعیت موجودی: نمودار حلقه‌ای از سهم کالاهای موجود، کم‌موجودی و ناموجود --}}
+                @php
+                    $total = max((int) $stats['activeProducts'], 0);
+                    $out = (int) $stats['outStock'];
+                    $low = (int) $stats['lowOnlyStock'];
+                    $ok = max($total - $out - $low, 0);
+                    $okPct = $total ? (int) round($ok / $total * 100) : 0;
+
+                    // [عنوان، تعداد، رنگ، رنگ پس‌زمینه ملایم، لینک]
+                    $parts = [
+                        ['موجود', $ok, '#10B981', '#ECFDF5', route('products.index')],
+                        ['کم‌موجودی', $low, '#F59E0B', '#FFFBEB', route('products.index', ['tab' => 'low'])],
+                        ['ناموجود', $out, '#F43F5E', '#FFF1F2', route('products.index', ['tab' => 'out'])],
+                    ];
+
+                    // سهم نمایشی هر تکه؛ تکه‌های کوچک حداقل ۴٪ دیده می‌شوند (عدد واقعی در فهرست کنار نمودار است)
+                    $shown = array_filter($parts, fn ($x) => $x[1] > 0);
+                    $weights = array_map(fn ($x) => max($x[1] / max($total, 1) * 100, 4), $shown);
+                    $sum = array_sum($weights) ?: 1;
+                    $gap = count($shown) > 1 ? 1.2 : 0;   // فاصله کوچک بین تکه‌ها
+                    $stops = [];
+                    $at = 0;
+                    foreach (array_values($shown) as $i => $x) {
+                        $share = $weights[array_keys($shown)[$i]] / $sum * 100;
+                        $end = $at + $share;
+                        $stops[] = "{$x[2]} {$at}% " . ($end - $gap) . '%, transparent ' . ($end - $gap) . "% {$end}%";
+                        $at = $end;
+                    }
+                    $ring = $total ? 'conic-gradient(' . implode(', ', $stops) . ')' : 'conic-gradient(#E5E7EB 0 100%)';
+                @endphp
+                <div class="card-soft stock-card">
+                    <div class="card-head">
+                        <h2>وضعیت موجودی</h2>
+                        <a href="{{ route('products.index') }}">همه کالاها</a>
+                    </div>
+                    @if ($total)
+                        <div class="stock-summary"><b>{{ Fa::number($okPct) }}٪</b> کالاها موجودند</div>
+                    @endif
+                    <div class="stock-donut-wrap">
+                        <div class="stock-donut" style="--ring: {{ $ring }}" role="img"
+                            aria-label="سهم کالاهای موجود، کم‌موجودی و ناموجود">
+                            <div class="stock-donut-hole">
+                                <b>{{ Fa::number($total) }}</b>
+                                <small>کالای فعال</small>
+                            </div>
+                        </div>
+                        <ul class="stock-donut-legend">
+                            @foreach ($parts as [$label, $count, $color, $soft, $href])
+                                <li>
+                                    <a href="{{ $href }}" style="--c: {{ $color }}; --soft: {{ $soft }}">
+                                        <span class="dot"></span>
+                                        <span class="lbl">{{ $label }}
+                                            @if ($total)<span class="pct">· {{ Fa::number((int) round($count / $total * 100)) }}٪</span>@endif
+                                        </span>
+                                        <b>{{ Fa::number($count) }}</b>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+
                 {{-- هشدار کم‌موجودی --}}
                 <div class="card-soft">
                     <div class="card-head">
