@@ -148,4 +148,34 @@ class CountPageTest extends TestCase
 
         $this->assertSame($before, InventoryTransaction::count());
     }
+
+    public function test_count_is_rejected_when_product_category_changes(): void
+    {
+        $product = $this->product('CNT-101', 180);
+        $other = $this->product('CNT-102', 200);
+
+        $originalCategory = $this->category();
+        $newCategory = Category::create([
+            'name' => 'دسته جدید آزمایشی',
+            'is_active' => true,
+        ]);
+
+        // تغییر دسته کالا در حین شمارش
+        $product->update(['category_id' => $newCategory->id]);
+        $before = InventoryTransaction::count();
+
+        $this->actingAs($this->userWithRole('warehouse_manager'))
+            ->from(route('counts.create'))
+            ->post(route('counts.store'), [
+                'category_id' => $originalCategory->id,
+                'counts' => [$product->id => '170', $other->id => '210'],
+            ])
+            ->assertRedirect(route('counts.create'))
+            ->assertSessionHasErrors('counts')
+            ->assertSessionMissing('success');
+
+        $this->assertSame($before, InventoryTransaction::count());
+        $this->assertSame(180, $product->fresh()->physical_stock);
+        $this->assertSame(200, $other->fresh()->physical_stock);
+    }
 }

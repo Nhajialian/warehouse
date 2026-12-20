@@ -62,7 +62,9 @@ class CountController extends Controller
         foreach ($request->validated('counts') as $id => $counted) {
             $product = $products->get($id);
             if (! $product) {
-                continue;
+                return back()->withInput()->withErrors([
+                    'counts' => __('دسته‌بندی یا وضعیت یک یا چند کالا در حین شمارش تغییر کرده است. لطفاً فهرست کالاها را دوباره بررسی و شمارش را تکرار کنید.'),
+                ]);
             }
             $diff = (int) $counted - $product->physical_stock;
             if ($diff < 0) {
