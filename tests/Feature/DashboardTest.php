@@ -111,7 +111,54 @@ class DashboardTest extends TestCase
         $this->assertSame($base + 3, $stats['activeProducts']);
         $this->assertGreaterThanOrEqual(1, $stats['outStock']);
         $this->assertGreaterThanOrEqual(1, $stats['lowOnlyStock']);
-        // ناموجود جزو کم‌موجودی کارت بالا هم حساب می‌شود، ولی در نمودار جدا شمرده می‌شود
+        // تعداد کل کالاهای نیازمند تأمین برابر مجموع کم‌موجودی و ناموجود است
         $this->assertSame($stats['lowStock'], $stats['lowOnlyStock'] + $stats['outStock']);
+    }
+
+    public function test_low_stock_card_excludes_out_of_stock_products(): void
+    {
+        $this->product('CARD-LOW', physical: 10, reserved: 7, min: 5);
+        $this->product('CARD-OUT', physical: 4, reserved: 4, min: 5);
+
+        $manager = User::factory()->withRole('warehouse_manager')->create();
+        $response = $this->actingAs($manager)->get(route('dashboard'))->assertOk();
+        $stats = $response->viewData('stats');
+        $this->assertGreaterThanOrEqual(1, $stats['outStock']);
+        $expected = \App\Support\Fa::number($stats['lowOnlyStock']);
+
+        $this->assertMatchesRegularExpression(
+            '/<div class="stat-value">\s*'
+            . preg_quote((string) $expected, '/')
+            . '\s*<\/div>\s*<div class="stat-label">کالاهای کم‌موجودی<\/div>/u',
+            $response->getContent()
+        );
+    }
+
+    public function test_out_of_stock_card_shows_correct_count_and_link(): void
+    {
+        $before = Product::where('is_active', true)
+            ->whereRaw('physical_stock - reserved_stock <= 0')
+            ->count();
+
+        $this->product('CARD-ZERO', physical: 20, reserved: 20, min: 5);
+        $this->product('CARD-EMPTY', physical: 0, reserved: 0, min: 5);
+        $this->product('CARD-SMALL', physical: 3, reserved: 0, min: 5);
+
+        $manager = User::factory()->withRole('warehouse_manager')->create();
+        $response = $this->actingAs($manager)->get(route('dashboard'))->assertOk();
+        $stats = $response->viewData('stats');
+        $this->assertSame($before + 2, $stats['outStock']);
+        $expected = \App\Support\Fa::number($before + 2);
+        $url = route('products.index', ['tab' => 'out']);
+
+        $this->assertMatchesRegularExpression(
+            '~<a\s+href="' . preg_quote($url, '~') . '"[^>]*>'
+            . '(?:(?!</a>).)*?'
+            . '<div class="stat-value">\s*'
+            . preg_quote((string) $expected, '~')
+            . '\s*</div>\s*'
+            . '<div class="stat-label">کالاهای ناموجود</div>~su',
+            $response->getContent()
+        );
     }
 }
