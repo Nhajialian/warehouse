@@ -14,6 +14,12 @@
         'transfer_out' => [__('انبار مقصد'), __('مثلاً: انبار شعبه کرج')],
         'damage' => null,
     ];
+    // اپراتور باید نوع خروج را آگاهانه انتخاب کند؛ فروش حضوری بلافاصله قطعی است.
+    if ($isIssue && ! $isManager && ! session()->hasOldInput('type') && ! request()->filled('type')) {
+        $selectedType = null;
+    }
+    $currentType = $types->firstWhere('code', $selectedType);
+    $immediate = $currentType && ($isManager || ! $currentType->requires_approval);
     // خطاهای هر ردیف کالا (مثلاً items.0.quantity) برای نمایش زیر همان ردیف
     $lineErrors = collect($errors->getMessages())
         ->filter(fn ($m, $key) => str_starts_with($key, 'items.'))
@@ -30,7 +36,11 @@
             @else
                 {{ __('رسید کالاهایی که به انبار رسیده‌اند.') }}
             @endif
-            {{ $isManager ? __('سند شما همان لحظه تأیید و روی موجودی اعمال می‌شود.') : __('سند بعد از تأیید مدیر انبار روی موجودی اعمال می‌شود.') }}
+            @if ($isManager)
+                {{ __('سند شما همان لحظه تأیید و روی موجودی اعمال می‌شود.') }}
+            @elseif (! $isIssue)
+                {{ __('رسید بعد از تأیید مدیر انبار روی موجودی اعمال می‌شود.') }}
+            @endif
         </p>
     </div>
     <div class="actions">
@@ -61,9 +71,12 @@
                         @if ($isIssue)
                             <div class="col-md-6">
                                 <label class="form-label" for="type">{{ __('نوع خروج') }}</label>
-                                <select class="form-select @error('type') is-invalid @enderror" id="type" name="type">
+                                <select class="form-select @error('type') is-invalid @enderror" id="type" name="type" required>
+                                    @if (! $isManager)
+                                        <option value="" @selected(! $currentType) disabled>{{ __('نوع خروج را انتخاب کنید') }}</option>
+                                    @endif
                                     @foreach ($types as $type)
-                                        <option value="{{ $type->code }}" @selected($selectedType === $type->code)>{{ __($type->name) }}</option>
+                                        <option value="{{ $type->code }}" data-immediate="{{ ($isManager || ! $type->requires_approval) ? '1' : '0' }}" @selected($selectedType === $type->code)>{{ __($type->name) }}</option>
                                     @endforeach
                                 </select>
                                 @error('type') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -154,23 +167,31 @@
                         <b id="sum-qty" @class(['text-success' => ! $isIssue, 'text-danger' => $isIssue]) dir="ltr">۰</b></div>
                     <div class="kv"><span>{{ __('ثبت‌کننده') }}</span><b>{{ auth()->user()->name }}</b></div>
                     <div class="kv"><span>{{ __('وضعیت بعد از ثبت') }}</span>
-                        @if ($isManager)
-                            <span class="badge-soft badge-success-soft"><i class="bi bi-check2-circle"></i> {{ __('تأیید خودکار') }}</span>
-                        @else
-                            <span class="badge-soft badge-warning-soft"><i class="bi bi-hourglass-split"></i> {{ __('در انتظار تأیید') }}</span>
-                        @endif
+                        <span id="approval-status" aria-live="polite">
+                            <span data-state="choose" @if ($currentType) hidden @endif>{{ __('نوع خروج را انتخاب کنید') }}</span>
+                            <span data-state="immediate" @if (! $immediate) hidden @endif>
+                                <span class="badge-soft badge-success-soft"><i class="bi bi-check2-circle"></i> {{ __('تأیید خودکار') }}</span>
+                            </span>
+                            <span data-state="pending" @if (! $currentType || $immediate) hidden @endif>
+                                <span class="badge-soft badge-warning-soft"><i class="bi bi-hourglass-split"></i> {{ __('در انتظار تأیید') }}</span>
+                            </span>
+                        </span>
                     </div>
                 </div>
             </div>
 
-            <div class="note {{ $isManager ? 'note-info' : 'note-muted' }}">
-                <i class="bi {{ $isManager ? 'bi-patch-check' : 'bi-info-circle' }}"></i>
-                <span>
+            <div class="note note-info" id="approval-note" aria-live="polite">
+                <i class="bi bi-info-circle"></i>
+                <span data-state="choose" @if ($currentType) hidden @endif>{{ __('قبل از ثبت، نوع خروج و تعداد کالاها را بررسی کنید.') }}</span>
+                <span data-state="immediate" @if (! $immediate) hidden @endif>
                     @if ($isManager)
-                        {{ __('چون مدیر انبار هستید، سند هنگام ثبت خودکار تأیید می‌شود و نام شما هم به‌عنوان ثبت‌کننده و هم تأییدکننده ثبت می‌شود.') }}
+                        {{ __('سند شما هنگام ثبت تأیید می‌شود و موجودی بلافاصله تغییر می‌کند.') }}
                     @else
-                        {{ __('سند شما در فهرست «در انتظار تأیید» مدیر انبار قرار می‌گیرد و تا تأیید نشود موجودی تغییر نمی‌کند.') }}
+                        {{ __('فروش حضوری فوراً از موجودی کم می‌شود. کالا را فقط پس از مشاهده پیام ثبت و تأیید موفق تحویل دهید.') }}
                     @endif
+                </span>
+                <span data-state="pending" @if (! $currentType || $immediate) hidden @endif>
+                    {{ __('این سند پس از تأیید مدیر انبار روی موجودی اعمال می‌شود.') }}
                 </span>
             </div>
 
@@ -363,8 +384,18 @@
             document.getElementById('counterparty').value = '';
         }
     }
-    if (typeSelect) typeSelect.addEventListener('change', updateCounterparty);
-    updateCounterparty();
+    function updateDocumentType() {
+        updateCounterparty();
+        if (!typeSelect) return;
+        var option = typeSelect.selectedOptions[0];
+        var state = !option || !option.value ? 'choose'
+            : (option.dataset.immediate === '1' ? 'immediate' : 'pending');
+        document.querySelectorAll('#approval-status [data-state], #approval-note [data-state]').forEach(function (item) {
+            item.hidden = item.dataset.state !== state;
+        });
+    }
+    if (typeSelect) typeSelect.addEventListener('change', updateDocumentType);
+    updateDocumentType();
 
     render();
 })();

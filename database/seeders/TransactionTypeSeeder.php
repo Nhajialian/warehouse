@@ -12,7 +12,7 @@ class TransactionTypeSeeder extends Seeder
         $types = [
             ['code' => 'purchase_receipt',    'name' => 'ورود کالا (رسید)',     'direction' => 'in',  'requires_approval' => true],
             ['code' => 'online_sale',         'name' => 'فروش اینترنتی',        'direction' => 'out', 'requires_approval' => false],
-            ['code' => 'offline_sale',        'name' => 'فروش حضوری',           'direction' => 'out', 'requires_approval' => true],
+            ['code' => 'offline_sale',        'name' => 'فروش حضوری',           'direction' => 'out', 'requires_approval' => false],
             ['code' => 'internal_use',        'name' => 'مصرف داخلی',           'direction' => 'out', 'requires_approval' => true],
             ['code' => 'damage',              'name' => 'آسیب‌دیدگی یا ضایعات', 'direction' => 'out', 'requires_approval' => true],
             ['code' => 'adjustment_increase', 'name' => 'اصلاح موجودی (افزایش)', 'direction' => 'in',  'requires_approval' => true],
