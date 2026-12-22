@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\UserToken;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 
 class PasswordController extends Controller
@@ -29,8 +31,12 @@ class PasswordController extends Controller
             'password.min' => 'رمز عبور جدید باید حداقل ۸ کاراکتر باشد.',
         ]);
 
-        // رمز به‌صورت خودکار هش می‌شود، چون در مدل User برای password نوع 'hashed' تعریف شده است
-        $request->user()->update(['password' => $validated['password']]);
+        // تغییر رمز از پنل، ورود قبلی اپ را روی همهٔ دستگاه‌های همین کاربر باطل می‌کند.
+        $user = $request->user();
+        DB::transaction(function () use ($user, $validated) {
+            $user->update(['password' => $validated['password']]);
+            UserToken::where('user_id', $user->id)->delete();
+        });
 
         return redirect()->route('password.edit')->with('success', 'رمز عبور با موفقیت تغییر کرد.');
     }

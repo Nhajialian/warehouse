@@ -19,7 +19,10 @@ class AppDocumentRequest extends DocumentRequest
             return;
         }
 
-        $skus = collect($items)->map(fn ($item) => is_array($item) && is_string($item['sku'] ?? null) ? $item['sku'] : null)->filter()->all();
+        $skus = collect($items)
+            ->map(fn ($item) => is_array($item) ? ($item['sku'] ?? null) : null)
+            ->filter(fn ($sku) => is_string($sku) && $sku !== '')
+            ->all();
         $ids = Product::whereIn('sku', $skus)->pluck('id', 'sku');
 
         foreach ($items as $i => $item) {

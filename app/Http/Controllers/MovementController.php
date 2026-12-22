@@ -28,11 +28,12 @@ class MovementController extends Controller
         $period = array_key_exists($request->query('period'), self::PERIODS) ? $request->query('period') : null;
 
         // ?product=SKU ← فقط گردش یک کالا (از صفحه موجودی یا جزئیات کالا)
-        $product = $request->query('product') ? Product::where('sku', $request->query('product'))->first() : null;
+        $sku = $request->query('product');
+        $product = filled($sku) ? Product::where('sku', $sku)->first() : null;
 
         $movements = StockMovement::query()
             ->with(['product.images' => fn ($q) => $q->limit(1), 'transaction.type', 'reservation', 'user', 'apiClient'])
-            ->when($product, fn (Builder $q) => $q->where('product_id', $product->id))
+            ->when(filled($sku), fn (Builder $q) => $q->where('product_id', $product?->id ?? 0))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->whereHas('product', fn ($p) => $p->where('name', 'like', "%{$search}%")->orWhere('sku', 'like', "%{$search}%"))
                 ->orWhereHas('transaction', fn ($t) => $t->where('document_number', 'like', "%{$search}%"))
@@ -54,7 +55,7 @@ class MovementController extends Controller
 
         $kinds = array_map(fn ($k) => $k[0], StockMovement::KINDS);
         $periods = array_map(fn ($p) => $p[0], self::PERIODS);
-        $filtered = $search !== '' || $kind || $source || $period || $product;
+        $filtered = $search !== '' || $kind || $source || $period || filled($sku);
 
         return view('movements.index', compact(
             'movements', 'search', 'kind', 'source', 'period', 'product', 'kinds', 'periods', 'filtered', 'canOpenDocument'

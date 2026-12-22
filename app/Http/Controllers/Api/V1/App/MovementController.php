@@ -17,17 +17,17 @@ class MovementController extends Controller
     public function index(Request $request)
     {
         $request->validate([
-            'product' => ['nullable', 'string', 'max:50'],
+            'product' => ['nullable', 'string', 'max:64'],
             'kind' => ['nullable', Rule::in(array_keys(StockMovement::KINDS))],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
 
-        $product = $request->query('product') ? Product::where('sku', $request->query('product'))->first() : null;
+        $sku = $request->query('product');
 
         $query = StockMovement::query()
             ->with(['product:id,sku,name', 'transaction.type', 'reservation', 'user:id,name'])
-            ->when($request->query('product'), fn ($q) => $q->where('product_id', $product?->id ?? 0))
+            ->when(filled($sku), fn ($q) => $q->where('product_id', Product::select('id')->where('sku', $sku)))
             ->when($request->query('kind'), fn ($q, $k) => $q->ofKind($k))
             ->when($request->query('from'), fn ($q, $d) => $q->where('created_at', '>=', $d.' 00:00:00'))
             ->when($request->query('to'), fn ($q, $d) => $q->where('created_at', '<=', $d.' 23:59:59'))

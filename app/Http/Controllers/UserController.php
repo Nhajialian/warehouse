@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UserRequest;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\UserToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -87,16 +88,12 @@ class UserController extends Controller
             return $this->systemAccountLocked();
         }
 
-        $user->update([
+        $this->updateAccount($user, [
             'name' => $request->validated('name'),
             'email' => $request->validated('email'),
             'role_id' => $request->validated('role_id'),
             'is_active' => $request->boolean('is_active'),
         ]);
-
-        if (! $user->is_active) {
-            $this->endSessions($user);
-        }
 
         return redirect()->route('users.index')
             ->with('success', __('تغییرات کاربر «:name» ذخیره شد.', ['name' => $user->name]))
@@ -118,11 +115,7 @@ class UserController extends Controller
             return back()->with('error', __('این تنها مدیر سیستم فعال است؛ اول یک مدیر سیستم دیگر بسازید.'));
         }
 
-        $user->update(['is_active' => ! $user->is_active]);
-
-        if (! $user->is_active) {
-            $this->endSessions($user);
-        }
+        $this->updateAccount($user, ['is_active' => ! $user->is_active]);
 
         $message = $user->is_active
             ? __('حساب «:name» دوباره فعال شد.', ['name' => $user->name])
@@ -153,10 +146,7 @@ class UserController extends Controller
             'new_password.min' => __('رمز عبور جدید باید حداقل ۸ کاراکتر باشد.'),
         ]);
 
-        $user->update(['password' => $validated['new_password']]);
-
-        // اگر کاربر جایی وارد مانده، باید با رمز جدید دوباره وارد شود
-        $this->endSessions($user);
+        $this->updateAccount($user, ['password' => $validated['new_password']]);
 
         return redirect()->route('users.index')
             ->with('success', __('رمز عبور «:name» عوض شد. رمز جدید را به خود او بدهید.', ['name' => $user->name]))
@@ -169,6 +159,25 @@ class UserController extends Controller
     {
         return redirect()->route('users.index')
             ->with('error', __('حساب داخلی سامانه قابل تغییر نیست؛ سند فروش اینترنتی به نام این حساب ثبت می‌شود.'));
+    }
+
+    private function updateAccount(User $user, array $attributes): void
+    {
+        DB::transaction(function () use ($user, $attributes) {
+            $user->update($attributes);
+
+            $passwordReset = $user->wasChanged('password');
+            $reactivated = $user->wasChanged('is_active') && $user->is_active;
+
+            // در زمان غیرفعالی، اپ خطای ۴۰۳ می‌گیرد. با فعال‌سازی، توکن قبلی نباید دوباره معتبر شود.
+            if ($passwordReset || $reactivated) {
+                UserToken::where('user_id', $user->id)->delete();
+            }
+
+            if ($passwordReset || ! $user->is_active) {
+                $this->endSessions($user);
+            }
+        });
     }
 
     // بیرون کردن کاربر از همه نشست‌هایش (و باطل کردن «مرا به خاطر بسپار»)
