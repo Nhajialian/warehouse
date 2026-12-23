@@ -52,6 +52,10 @@ class ReservationService
 
         try {
             return DB::transaction(function () use ($client, $orderId, $items, $idempotencyKey, $ttlMinutes, $productIds) {
+                // شماره سفارش در محدوده هر فروشگاه یکتاست. حتی دو سبد با کالاهای متفاوت
+                // باید پیش از بررسی کلید و سفارش روی یک ردیف مشترک همگام شوند.
+                ApiClient::whereKey($client->id)->lockForUpdate()->firstOrFail();
+
                 // قفل کالاها به ترتیب id (جلوگیری از قفل متقابل)
                 $products = Product::whereIn('id', $productIds)
                     ->orderBy('id')
@@ -63,6 +67,15 @@ class ReservationService
                 // همان رزرو برگردانده می‌شود (وگرنه ممکن بود به اشتباه «موجودی کافی نیست» بدهیم)
                 if ($existing = $this->findByKey($client, $idempotencyKey)) {
                     return $this->replay($existing, $orderId, $items);
+                }
+
+                // کلید تکراری بالاتر پاسخ داده شد. با کلید تازه فقط پس از آزادسازی یا انقضا
+                // اجازه ثبت مجدد همان سفارش را می‌دهیم.
+                if (StockReservation::where('api_client_id', $client->id)
+                    ->where('external_order_id', $orderId)
+                    ->whereIn('status', ['active', 'finalized'])
+                    ->exists()) {
+                    throw new StockOperationException('duplicate_order', 'این سفارش قبلاً رزرو یا نهایی شده است.');
                 }
 
                 // همه کالاها باید وجود داشته باشند و فعال باشند (دسته‌شان هم فعال باشد)

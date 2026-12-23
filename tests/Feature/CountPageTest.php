@@ -7,6 +7,7 @@ use App\Models\InventoryTransaction;
 use App\Models\Product;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\StockService;
 use Database\Seeders\BaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -67,6 +68,7 @@ class CountPageTest extends TestCase
 
         $this->actingAs($this->userWithRole('warehouse_manager'))->post(route('counts.store'), [
             'category_id' => $this->category()->id,
+            'initial_stock' => json_encode([$short->id => $short->physical_stock, $over->id => $over->physical_stock, $same->id => $same->physical_stock, $notCounted->id => $notCounted->physical_stock]),
             'counts' => [$short->id => '8', $over->id => '۶', $same->id => '7', $notCounted->id => ''],
         ])->assertRedirect(route('documents.index', ['tab' => 'all']))->assertSessionHas('success');
 
@@ -86,6 +88,7 @@ class CountPageTest extends TestCase
 
         $this->actingAs($this->userWithRole('warehouse_operator'))->post(route('counts.store'), [
             'category_id' => $this->category()->id,
+            'initial_stock' => json_encode([$product->id => $product->physical_stock]),
             'counts' => [$product->id => '7'],
         ])->assertSessionHas('success');
 
@@ -103,6 +106,7 @@ class CountPageTest extends TestCase
 
         $this->actingAs($this->userWithRole('warehouse_manager'))->post(route('counts.store'), [
             'category_id' => $this->category()->id,
+            'initial_stock' => json_encode([$product->id => $product->physical_stock]),
             'counts' => [$product->id => '10'],
         ])->assertRedirect(route('counts.create', ['category' => $this->category()->id]))->assertSessionHas('success');
 
@@ -117,16 +121,19 @@ class CountPageTest extends TestCase
 
         $this->actingAs($manager)->post(route('counts.store'), [
             'category_id' => $this->category()->id,
+            'initial_stock' => json_encode([$product->id => $product->physical_stock]),
             'counts' => [$product->id => '3'],
         ])->assertSessionHasErrors("counts.{$product->id}");
 
         $this->actingAs($manager)->post(route('counts.store'), [
             'category_id' => $this->category()->id,
+            'initial_stock' => json_encode([$product->id => $product->physical_stock]),
             'counts' => [$product->id => ''],
         ])->assertSessionHasErrors('counts');
 
         $this->actingAs($manager)->post(route('counts.store'), [
             'category_id' => $this->category()->id,
+            'initial_stock' => json_encode([$product->id => $product->physical_stock]),
             'counts' => [$product->id => '-2'],
         ])->assertSessionHasErrors("counts.{$product->id}");
 
@@ -138,7 +145,11 @@ class CountPageTest extends TestCase
     {
         $product = $this->product('CNT-001', 10);
         $operator = $this->userWithRole('warehouse_operator');
-        $data = ['category_id' => $this->category()->id, 'counts' => [$product->id => '7']];
+        $data = [
+            'category_id' => $this->category()->id,
+            'initial_stock' => json_encode([$product->id => $product->physical_stock]),
+            'counts' => [$product->id => '7'],
+        ];
 
         $this->actingAs($operator)->post(route('counts.store'), $data)->assertSessionHas('success');
         $before = InventoryTransaction::count();
@@ -168,6 +179,7 @@ class CountPageTest extends TestCase
             ->from(route('counts.create'))
             ->post(route('counts.store'), [
                 'category_id' => $originalCategory->id,
+                'initial_stock' => json_encode([$product->id => $product->physical_stock, $other->id => $other->physical_stock]),
                 'counts' => [$product->id => '170', $other->id => '210'],
             ])
             ->assertRedirect(route('counts.create'))
@@ -177,5 +189,37 @@ class CountPageTest extends TestCase
         $this->assertSame($before, InventoryTransaction::count());
         $this->assertSame(180, $product->fresh()->physical_stock);
         $this->assertSame(200, $other->fresh()->physical_stock);
+    }
+
+    public function test_an_intervening_sale_rejects_the_whole_stale_count(): void
+    {
+        $sold = $this->product('CNT-SOLD', 10);
+        $other = $this->product('CNT-OTHER', 5);
+        $manager = $this->userWithRole('warehouse_manager');
+        $initial = json_encode([$sold->id => 10, $other->id => 5]);
+        $this->actingAs($manager)->get(route('counts.create', ['category' => $this->category()->id]))
+            ->assertOk()->assertSee('name="initial_stock"', false);
+        app(StockService::class)->createDocument(
+            'offline_sale', [['product_id' => $sold->id, 'quantity' => 2]], $manager, approveNow: true
+        );
+        $before = InventoryTransaction::count();
+        $this->from(route('counts.create'))->post(route('counts.store'), [
+            'category_id' => $this->category()->id,
+            'initial_stock' => $initial,
+            'counts' => [$sold->id => '10', $other->id => '4'],
+        ])->assertSessionHasErrors('counts')->assertSessionMissing('success')->assertSessionMissing('_old_input.counts');
+        $this->assertSame($before, InventoryTransaction::count());
+        $this->assertSame(8, $sold->fresh()->physical_stock);
+        $this->assertSame(5, $other->fresh()->physical_stock);
+    }
+
+    public function test_count_from_old_form_without_initial_stock_requires_refresh(): void
+    {
+        $product = $this->product('CNT-OLD', 8);
+        $this->actingAs($this->userWithRole('warehouse_manager'))->post(route('counts.store'), [
+            'category_id' => $this->category()->id,
+            'counts' => [$product->id => '10'],
+        ])->assertSessionHasErrors('counts');
+        $this->assertSame(8, $product->fresh()->physical_stock);
     }
 }

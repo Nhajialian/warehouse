@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\ReportService;
 use App\Services\StockService;
 use Database\Seeders\BaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -119,5 +120,22 @@ class ReportPageTest extends TestCase
         $this->assertSame(20, $byType['receipt']->qty);
         $this->assertSame(6, $byType['offline_sale']->qty);
         $this->assertSame(1, $byType['adjustment_decrease']->qty);
+    }
+
+    public function test_product_forecast_uses_the_same_calendar_days_as_the_panel(): void
+    {
+        $now = now()->startOfDay()->addHours(12);
+        $product = $this->product('RPT-BORDER', 100);
+        $start = $now->copy()->subDays(29)->startOfDay();
+        $this->travelTo($start->copy()->subSecond());
+        $this->document('offline_sale', $product, 60);
+        $this->travelTo($start);
+        $this->document('offline_sale', $product, 30);
+        $this->travelTo($now);
+        $panel = $this->report('forecast', ['days' => 30])->viewData('data')->firstWhere('product.sku', $product->sku);
+        $single = app(ReportService::class)->productForecast($product->fresh());
+        $this->assertEquals(1.0, $panel->daily);
+        $this->assertEquals($panel->daily, $single->daily);
+        $this->assertSame($panel->suggest, $single->suggest);
     }
 }

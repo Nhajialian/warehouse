@@ -217,4 +217,70 @@ class ReservationApiTest extends TestCase
         $this->assertSame('expired', StockReservation::find($id)->status);
         $this->assertSame(0, Product::where('sku', 'FOD-002')->value('reserved_stock'));
     }
+
+    public function test_stock_check_rejects_repeated_skus_in_one_basket_only(): void
+    {
+        $row = ['sku' => 'FOD-002', 'quantity' => 5];
+        $before = StockReservation::count();
+        foreach ([1, 2] as $attempt) {
+            $this->api()->postJson('/api/v1/stock/check', ['items' => [$row]])
+                ->assertOk()->assertJsonPath('data.0.is_available', true);
+        }
+        $this->api()->postJson('/api/v1/stock/check', ['items' => [$row, $row]])
+            ->assertStatus(409)->assertJsonPath('error.code', 'duplicate_product');
+        $this->api()->postJson('/api/v1/stock/check', ['items' => [['sku' => 'FOD-002', 'quantity' => 10]]])
+            ->assertOk()->assertJsonPath('data.0.is_available', false);
+        $this->assertSame($before, StockReservation::count());
+        $this->assertSame(0, Product::where('sku', 'FOD-002')->value('reserved_stock'));
+    }
+
+    public function test_new_key_cannot_reserve_an_active_order_again_even_with_different_items(): void
+    {
+        $items = [['sku' => 'FOD-002', 'quantity' => 2]];
+        $before = StockReservation::count();
+        $id = $this->reserve($items)->assertCreated()->json('data.reservation_id');
+        $this->reserve($items, 'new-key')->assertStatus(409)->assertJsonPath('error.code', 'duplicate_order');
+        $this->reserve([['sku' => 'DRK-001', 'quantity' => 1]], 'another-key')
+            ->assertStatus(409)->assertJsonPath('error.code', 'duplicate_order');
+        $this->reserve($items)->assertOk()->assertJsonPath('data.reservation_id', $id);
+        $this->assertSame($before + 1, StockReservation::count());
+        $this->assertSame(2, Product::where('sku', 'FOD-002')->value('reserved_stock'));
+        $this->assertSame(0, Product::where('sku', 'DRK-001')->value('reserved_stock'));
+    }
+
+    public function test_finalized_order_blocks_new_keys_but_original_key_replays(): void
+    {
+        $items = [['sku' => 'FOD-002', 'quantity' => 2]];
+        $id = $this->reserve($items)->assertCreated()->json('data.reservation_id');
+        $this->api()->postJson("/api/v1/reservations/{$id}/finalize")->assertOk();
+        $this->reserve($items, 'new-key')->assertStatus(409)->assertJsonPath('error.code', 'duplicate_order');
+        $this->reserve($items)->assertOk()->assertJsonPath('data.status', 'finalized');
+        $this->assertSame(6, Product::where('sku', 'FOD-002')->value('physical_stock'));
+        $this->assertSame(0, Product::where('sku', 'FOD-002')->value('reserved_stock'));
+    }
+
+    public function test_released_and_expired_orders_can_be_retried_with_a_new_key(): void
+    {
+        $items = [['sku' => 'FOD-002', 'quantity' => 2]];
+        $id = $this->reserve($items)->assertCreated()->json('data.reservation_id');
+        $this->api()->postJson("/api/v1/reservations/{$id}/release")->assertOk();
+        $this->reserve($items)->assertOk()->assertJsonPath('data.status', 'released');
+        $this->reserve($items, 'key-2')->assertCreated();
+        $this->travel(31)->minutes();
+        $this->artisan('reservations:expire')->assertSuccessful();
+        $this->reserve($items, 'key-2')->assertOk()->assertJsonPath('data.status', 'expired');
+        $this->reserve($items, 'key-3')->assertCreated();
+        $this->assertSame(2, Product::where('sku', 'FOD-002')->value('reserved_stock'));
+    }
+
+    public function test_order_number_and_key_are_scoped_to_the_store(): void
+    {
+        $items = [['sku' => 'FOD-002', 'quantity' => 2]];
+        $first = $this->reserve($items)->assertCreated()->json('data.reservation_id');
+        $this->token = str_repeat('b', 64);
+        ApiClient::create(['name' => 'second-store', 'token_hash' => hash('sha256', $this->token), 'is_active' => true]);
+        $second = $this->reserve($items)->assertCreated()->json('data.reservation_id');
+        $this->assertNotSame($first, $second);
+        $this->assertSame(4, Product::where('sku', 'FOD-002')->value('reserved_stock'));
+    }
 }

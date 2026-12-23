@@ -59,6 +59,7 @@
         <form id="count-form" method="POST" action="{{ route('counts.store') }}">
             @csrf
             <input type="hidden" name="category_id" value="{{ $category->id }}">
+            <input type="hidden" name="initial_stock" value="{{ old('initial_stock', $products->pluck('physical_stock', 'id')->toJson()) }}">
             <div class="table-wrap">
                 <table class="table table-modern doc-lines">
                     <thead>

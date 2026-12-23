@@ -50,22 +50,42 @@ class CountController extends Controller
         $isManager = $user->role->name === 'warehouse_manager';
         $category = Category::findOrFail($request->validated('category_id'));
 
-        // فقط کالاهای قابل شمارش همین دسته پذیرفته می‌شوند
+        try {
+            return DB::transaction(fn () => $this->recordCount($request, $category, $isManager), 3);
+        } catch (StockOperationException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+    private function recordCount(CountRequest $request, Category $category, bool $isManager)
+    {
+        $counts = $request->validated('counts');
+        $initial = json_decode((string) $request->validated('initial_stock'), true);
         $products = $this->countable(Product::where('category_id', $category->id))
-            ->whereIn('id', array_keys($request->validated('counts')))
+            ->whereIn('id', array_keys($counts))
+            ->orderBy('id')
+            ->lockForUpdate()
             ->get()
             ->keyBy('id');
 
-        // اختلاف هر کالا: عدد شمارش‌شده منهای موجودی کل ثبت‌شده
-        $decrease = [];
-        $increase = [];
-        foreach ($request->validated('counts') as $id => $counted) {
+        // عدد اولیه فقط برای تشخیص فرم قدیمی است. مبنای محاسبه همیشه موجودی قفل‌شده است.
+        foreach ($counts as $id => $counted) {
             $product = $products->get($id);
-            if (! $product) {
-                return back()->withInput()->withErrors([
-                    'counts' => __('دسته‌بندی یا وضعیت یک یا چند کالا در حین شمارش تغییر کرده است. لطفاً فهرست کالاها را دوباره بررسی و شمارش را تکرار کنید.'),
+            if (! $product || ! is_array($initial) || ($initial[$id] ?? null) !== $product->physical_stock) {
+                return back()->withInput($request->only('category_id'))->withErrors([
+                    'counts' => __('موجودی، دسته‌بندی یا وضعیت کالا تغییر کرده یا فرم قدیمی است. هیچ اصلاحی ثبت نشد. لطفاً دوباره شمارش کنید.'),
                 ]);
             }
+        }
+
+        if ($errors = $request->stockErrors($products)) {
+            return back()->withInput()->withErrors($errors);
+        }
+
+        $decrease = [];
+        $increase = [];
+        foreach ($counts as $id => $counted) {
+            $product = $products->get($id);
             $diff = (int) $counted - $product->physical_stock;
             if ($diff < 0) {
                 $decrease[] = ['product_id' => $product->id, 'quantity' => -$diff];
@@ -76,20 +96,17 @@ class CountController extends Controller
 
         if ($decrease === [] && $increase === []) {
             return redirect()->route('counts.create', ['category' => $category->id])
-                ->with('success', __('شمارش :n کالا با موجودی سامانه برابر بود؛ سند اصلاحی لازم نشد.', ['n' => count($request->validated('counts'))]));
+                ->with('success', __('شمارش :n کالا با موجودی سامانه برابر بود؛ سند اصلاحی لازم نشد.', ['n' => count($counts)]));
         }
 
         $notes = trim(__('شمارش موجودی دسته «:name»', ['name' => $category->name]) . "\n" . $request->validated('notes'));
 
-        try {
-            // هر دو سند با هم ثبت می‌شوند یا هیچ‌کدام
-            $documents = DB::transaction(fn () => collect([
-                $decrease ? $this->stock->createDocument('adjustment_decrease', $decrease, $user, $notes, 'manual', approveNow: $isManager) : null,
-                $increase ? $this->stock->createDocument('adjustment_increase', $increase, $user, $notes, 'manual', approveNow: $isManager) : null,
-            ])->filter());
-        } catch (StockOperationException $e) {
-            return back()->withInput()->with('error', $e->getMessage());
-        }
+        // هر دو سند در همان تراکنش و پیش از آزاد شدن قفل‌ها ثبت می‌شوند.
+        $user = $request->user();
+        $documents = collect([
+            $decrease ? $this->stock->createDocument('adjustment_decrease', $decrease, $user, $notes, 'manual', approveNow: $isManager) : null,
+            $increase ? $this->stock->createDocument('adjustment_increase', $increase, $user, $notes, 'manual', approveNow: $isManager) : null,
+        ])->filter();
 
         $numbers = $documents->pluck('document_number')->implode('، ');
         $message = $isManager

@@ -228,4 +228,17 @@ class BaleBotTest extends TestCase
         $this->actingAs($this->manager())->delete(route('alerts.bale-unlink'))->assertRedirect(route('alerts.index'));
         $this->assertNull($this->manager()->bale_chat_id);
     }
+
+    public function test_forecast_does_not_count_outflow_before_the_first_calendar_day(): void
+    {
+        $now = now()->startOfDay()->addHours(12);
+        $this->travelTo($now->copy()->subDays(29)->startOfDay()->subSecond());
+        app(StockService::class)->createDocument(
+            'internal_use', [['product_id' => $this->product('DRK-001')->id, 'quantity' => 100]], $this->manager(), approveNow: true
+        );
+        $this->travelTo($now);
+        $this->link();
+        $this->press('menu:forecast');
+        $this->assertStringNotContainsString('DRK-001', $this->lastReply()->text);
+    }
 }

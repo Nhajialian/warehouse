@@ -37,7 +37,7 @@ class ReportController extends Controller
         $categoryId = $request->integer('category') ?: null;
 
         // بازه: از ابتدای روز (days - 1) روز پیش تا اکنون؛ مثلاً ۷ روز = امروز و ۶ روز قبل
-        $from = now()->startOfDay()->subDays($days - 1);
+        $from = ReportService::periodStart($days);
 
         $data = match ($type) {
             'forecast' => $this->reports->forecast($from, $days, $categoryId),

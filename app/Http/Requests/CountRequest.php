@@ -3,11 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Models\InventoryTransactionItem;
-use App\Models\Product;
 use App\Support\Fa;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
 
 /**
  * بررسی فرم شمارش موجودی.
@@ -24,7 +23,7 @@ class CountRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $counts = collect($this->input('counts', []))
-            ->map(fn ($value) => trim(str_replace(
+            ->map(fn ($value) => is_array($value) ? $value : trim(str_replace(
                 [',', '٬', ' ', '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'],
                 ['', '', '', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
                 (string) $value
@@ -38,46 +37,35 @@ class CountRequest extends FormRequest
     {
         return [
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
+            'initial_stock' => ['nullable', 'string'],
             'counts' => ['required', 'array', 'min:1'],
             'counts.*' => ['integer', 'min:0', 'max:1000000'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
-    // شمارش کمتر از رزرو فعال ممکن نیست: آن مقدار برای سفارش‌ها کنار گذاشته شده و
-    // موجودی کل نمی‌تواند کمتر از رزرو شود. اول باید وضعیت آن سفارش‌ها روشن شود.
-    public function after(): array
+    // پس از قفل کردن ردیف کالاها بررسی شود تا رزرو یا سندِ جدید از قلم نیفتد.
+    public function stockErrors(Collection $products): array
     {
-        return [
-            function (Validator $validator) {
-                if ($validator->errors()->isNotEmpty()) {
-                    return;
-                }
+        $pending = InventoryTransactionItem::whereIn('product_id', $products->keys())
+            ->whereHas('transaction', fn ($q) => $q->where('status', 'pending_approval')
+                ->whereHas('type', fn ($t) => $t->whereIn('code', ['adjustment_increase', 'adjustment_decrease'])))
+            ->pluck('product_id')
+            ->flip();
 
-                $products = Product::whereIn('id', array_keys($this->input('counts')))->get()->keyBy('id');
+        $errors = [];
+        foreach ($this->validated('counts') as $id => $counted) {
+            $product = $products->get($id);
+            if ((int) $counted !== $product->physical_stock && $pending->has($product->id)) {
+                $errors["counts.$id"] = __('برای این کالا یک سند اصلاح در انتظار تأیید است؛ اول باید تأیید یا رد شود.');
+            } elseif ((int) $counted < $product->reserved_stock) {
+                $errors["counts.$id"] = __('کمتر از رزرو فعال (:n) است؛ اول سفارش‌های رزروشده این کالا را بررسی کنید.', [
+                    'n' => Fa::number($product->reserved_stock),
+                ]);
+            }
+        }
 
-                // کالاهایی که سند اصلاحِ «در انتظار تأیید» دارند
-                $pending = InventoryTransactionItem::whereIn('product_id', $products->keys())
-                    ->whereHas('transaction', fn ($q) => $q->where('status', 'pending_approval')
-                        ->whereHas('type', fn ($t) => $t->whereIn('code', ['adjustment_increase', 'adjustment_decrease'])))
-                    ->pluck('product_id')
-                    ->flip();
-
-                foreach ($this->input('counts') as $id => $counted) {
-                    $product = $products->get($id);
-                    if (! $product) {
-                        $validator->errors()->add("counts.$id", __('کالا پیدا نشد.'));
-                    } elseif ((int) $counted !== $product->physical_stock && $pending->has($product->id)) {
-                        // ثبت دوباره یعنی همان اختلاف دو بار روی موجودی اعمال شود
-                        $validator->errors()->add("counts.$id", __('برای این کالا یک سند اصلاح در انتظار تأیید است؛ اول باید تأیید یا رد شود.'));
-                    } elseif ((int) $counted < $product->reserved_stock) {
-                        $validator->errors()->add("counts.$id", __('کمتر از رزرو فعال (:n) است؛ اول سفارش‌های رزروشده این کالا را بررسی کنید.', [
-                            'n' => Fa::number($product->reserved_stock),
-                        ]));
-                    }
-                }
-            },
-        ];
+        return $errors;
     }
 
     public function messages(): array

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\StockOperationException;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use Illuminate\Http\Request;
@@ -21,6 +22,10 @@ class StockController extends Controller
         ]);
 
         $skus = array_column($validated['items'], 'sku');
+
+        if (count($skus) !== count(array_unique($skus, SORT_STRING))) {
+            throw new StockOperationException('duplicate_product', 'هر کالا فقط یک‌بار در سفارش می‌آید.');
+        }
 
         // فقط کالاهای فعالِ دسته‌های فعال (همان شرط رزرو)؛ بقیه یعنی موجودی صفر
         $products = Product::whereIn('sku', $skus)

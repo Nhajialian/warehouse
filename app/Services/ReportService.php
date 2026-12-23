@@ -23,6 +23,12 @@ class ReportService
     // اگر کالا زودتر از این تعداد روز تمام شود، «فوری» است (زمان تقریبی رسیدن کالای تازه)
     public const URGENT_DAYS = 3;
 
+    // امروز و روزهای تقویمی پیش از آن؛ مبدأ پنل، بات و پیشنهاد سفارش یکسان است.
+    public static function periodStart(int $days): CarbonInterface
+    {
+        return now()->startOfDay()->subDays($days - 1);
+    }
+
     // خروج واقعی (فروش و مصرف) — اصلاح موجودی شمارش، خروج واقعی حساب نمی‌شود
     private function outflow(Builder $query): Builder
     {
@@ -178,7 +184,7 @@ class ReportService
     {
         $out = (int) $this->outflow(StockMovement::query())
             ->where('product_id', $p->id)
-            ->where('created_at', '>=', now()->subDays($days))
+            ->where('created_at', '>=', self::periodStart($days))
             ->sum('on_hand_change');
 
         $daily = -$out / $days;

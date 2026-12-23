@@ -325,7 +325,7 @@ class BaleBot
 
     private function sendForecast(string $chatId): void
     {
-        $rows = $this->reports->forecast(now()->subDays(30), 30, null)
+        $rows = $this->reports->forecast(ReportService::periodStart(30), 30, null)
             ->filter(fn ($r) => $r->daysLeft <= ReportService::COVER_DAYS)
             ->take(10);
 
