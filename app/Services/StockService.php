@@ -132,8 +132,8 @@ class StockService
                 $change = $direction === 'in' ? $item->quantity : -$item->quantity;
 
                 $product->physical_stock += $change;
-                $product->save();
 
+                // هشدار هنگام ذخیره کالا محاسبه می‌شود. گردش همین سند هم باید در پیش‌بینی دیده شود.
                 StockMovement::create([
                     'product_id' => $product->id,
                     'movement_type' => $movementType,
@@ -144,6 +144,7 @@ class StockService
                     'inventory_transaction_id' => $document->id,
                     'user_id' => $approver->id,
                 ]);
+                $product->save();
             }
 
             $document->update([

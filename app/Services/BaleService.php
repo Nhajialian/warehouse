@@ -87,8 +87,16 @@ class BaleService
         $sent = 0;
         $blockedChats = [];   // اگر پیامی به گفتگویی نرسید، بقیه پیام‌های همان گفتگو هم صبر کنند (ترتیب حفظ شود)
 
+        $now = now();
         $messages = BaleMessage::where('status', 'pending')
-            ->where(fn ($q) => $q->whereNull('next_retry_at')->orWhere('next_retry_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('next_retry_at')->orWhere('next_retry_at', '<=', $now))
+            // پیش از محدود کردن تعداد، پیام‌های پشت یک تلاش معوق را فقط در همان گفت‌وگو کنار بگذار.
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')
+                ->from('bale_messages as earlier')
+                ->whereColumn('earlier.chat_id', 'bale_messages.chat_id')
+                ->whereColumn('earlier.id', '<', 'bale_messages.id')
+                ->where('earlier.status', 'pending')
+                ->where('earlier.next_retry_at', '>', $now))
             ->orderBy('id')
             ->limit($limit)
             ->get();

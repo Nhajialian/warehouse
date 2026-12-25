@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\StockAlertService;
 use App\Services\SyncService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
@@ -38,6 +39,13 @@ class Product extends Model
             // نوآوری: هشدار کمبود موجودی برای مدیر انبار (و رفع هشدار با ورود کالا)
             app(StockAlertService::class)->productChanged($product);
         });
+    }
+
+    /** وضعیت کم‌موجودی برای شمارش و فیلتر. کالای ناموجود در فهرست نیاز به تأمین باقی می‌ماند. */
+    public function scopeLowStockOnly(Builder $query): Builder
+    {
+        return $query->whereRaw('physical_stock - reserved_stock > 0')
+            ->whereRaw('physical_stock - reserved_stock <= min_stock');
     }
 
     // موجودی قابل فروش ذخیره نمی‌شود؛ هر بار محاسبه می‌شود: فیزیکی − رزروشده

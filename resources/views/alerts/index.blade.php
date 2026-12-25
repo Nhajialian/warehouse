@@ -11,7 +11,7 @@
 <div class="page-header">
     <div>
         <h1>{{ __('هشدارهای تأمین موجودی') }}</h1>
-        <p>{{ __('سامانه کمبود موجودی و سفارش‌هایی را که فروشگاه به خاطر کمبود از دست داده تشخیص می‌دهد و به مدیر انبار در بله خبر می‌دهد. هشدار با ورود کالا خودکار رفع می‌شود.') }}</p>
+        <p>{{ __('وقتی موجودی قابل فروش از حداقل بالاتر برود، هشدار کمبود رفع می‌شود. هشدار تقاضای ازدست‌رفته با افزایش موجودی فیزیکی رفع می‌شود.') }}</p>
     </div>
     <div class="actions">
         <a class="btn btn-light" href="{{ route('reports.index', ['type' => 'forecast']) }}"><i class="bi bi-graph-up-arrow"></i> {{ __('پیش‌بینی اتمام') }}</a>
@@ -19,9 +19,9 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-4">@include('reports._stat', ['icon' => 'bi-bell', 'tone' => 'tone-warning', 'value' => Fa::number($stats['open']), 'label' => __('هشدار باز'), 'note' => __('تا ورود کالا باز می‌ماند')])</div>
+    <div class="col-md-4">@include('reports._stat', ['icon' => 'bi-bell', 'tone' => 'tone-warning', 'value' => Fa::number($stats['open']), 'label' => __('هشدار باز'), 'note' => __('نیازمند بررسی')])</div>
     <div class="col-md-4">@include('reports._stat', ['icon' => 'bi-cart-x', 'tone' => 'tone-danger', 'value' => Fa::number($stats['lost']), 'label' => __('تقاضای ازدست‌رفته (عدد)'), 'note' => __('مشتری خواست ولی موجود نبود')])</div>
-    <div class="col-md-4">@include('reports._stat', ['icon' => 'bi-check2-circle', 'tone' => 'tone-success', 'value' => Fa::number($stats['resolved30']), 'label' => __('رفع‌شده در ۳۰ روز'), 'note' => __('با ثبت ورود کالا')])</div>
+    <div class="col-md-4">@include('reports._stat', ['icon' => 'bi-check2-circle', 'tone' => 'tone-success', 'value' => Fa::number($stats['resolved30']), 'label' => __('رفع‌شده در ۳۰ روز'), 'note' => __('رفع خودکار')])</div>
 </div>
 
 <div class="row g-3">

@@ -51,9 +51,7 @@ class DashboardController extends Controller
                 'lowStock' => (clone $lowStock)->count(),
                 // سهم وضعیت موجودی کالاهای فعال (برای نمودار حلقه‌ای؛ با زبانه‌های صفحه کالاها یکی است)
                 'outStock' => Product::where('is_active', true)->whereRaw('physical_stock - reserved_stock <= 0')->count(),
-                'lowOnlyStock' => Product::where('is_active', true)
-                    ->whereRaw('physical_stock - reserved_stock > 0')
-                    ->whereRaw('physical_stock - reserved_stock <= min_stock')->count(),
+                'lowOnlyStock' => Product::where('is_active', true)->lowStockOnly()->count(),
                 'activeReservations' => (clone $activeReservations)->count(),
                 'reservedQuantity' => (int) StockReservationItem::whereIn('stock_reservation_id', (clone $activeReservations)->select('id'))->sum('quantity'),
                 'pendingDocuments' => (clone $pending)->count(),

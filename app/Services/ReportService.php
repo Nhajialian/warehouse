@@ -49,7 +49,7 @@ class ReportService
             ->withCount(['products as items' => fn ($q) => $q->where('is_active', true)])
             ->withSum(['products as physical' => fn ($q) => $q->where('is_active', true)], 'physical_stock')
             ->withSum(['products as reserved' => fn ($q) => $q->where('is_active', true)], 'reserved_stock')
-            ->withCount(['products as low' => fn ($q) => $q->where('is_active', true)->whereRaw('physical_stock - reserved_stock <= min_stock')])
+            ->withCount(['products as low' => fn ($q) => $q->where('is_active', true)->lowStockOnly()])
             ->orderBy('name')
             ->get()
             ->map(fn ($c) => (object) [

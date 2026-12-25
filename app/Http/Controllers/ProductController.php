@@ -239,9 +239,7 @@ class ProductController extends Controller
     private function applyTab(Builder $query, string $tab): Builder
     {
         return match ($tab) {
-            'low' => $query->where('is_active', true)
-                ->whereRaw('physical_stock - reserved_stock > 0')
-                ->whereRaw('physical_stock - reserved_stock <= min_stock'),
+            'low' => $query->where('is_active', true)->lowStockOnly(),
             'out' => $query->where('is_active', true)
                 ->whereRaw('physical_stock - reserved_stock <= 0'),
             'inactive' => $query->where('is_active', false),

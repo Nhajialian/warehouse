@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Product;
 use App\Models\StockAlert;
 use App\Support\Fa;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -17,7 +18,8 @@ use Throwable;
  *
  * قانون‌ها:
  *  - برای هر کالا از هر نوع فقط یک هشدار باز؛ تکرارها فقط شمارنده را بالا می‌برند (پیام تکراری نمی‌رود).
- *  - هشدار با ورود کالا (افزایش موجودی فیزیکی) رفع می‌شود؛ هشدار کمبود فقط اگر قابل فروش از حداقل بالاتر برود.
+ *  - با افزایش موجودی فیزیکی، هشدار تقاضای ازدست‌رفته رفع می‌شود.
+ *  - هشدار کمبود با عبور موجودی قابل فروش از حداقل، حتی پس از آزاد شدن رزرو، رفع می‌شود.
  *  - خطای این بخش هیچ‌وقت عملیات اصلی انبار یا پاسخ API را خراب نمی‌کند.
  */
 class StockAlertService
@@ -25,8 +27,7 @@ class StockAlertService
     public function __construct(
         private BaleService $bale,
         private ReportService $reports,
-    ) {
-    }
+    ) {}
 
     /**
      * بعد از هر تغییر کالا صدا زده می‌شود (رویداد updated مدل Product، داخل همان تراکنش).
@@ -34,9 +35,8 @@ class StockAlertService
     public function productChanged(Product $product): void
     {
         try {
-            // ورود کالا → رفع هشدارها
             if ($product->wasChanged('physical_stock') && $product->physical_stock > $product->getOriginal('physical_stock')) {
-                $this->resolve($product);
+                $this->resolve($product, StockAlert::LOST_DEMAND);
             }
 
             if ($product->wasChanged(['physical_stock', 'reserved_stock', 'min_stock', 'is_active'])) {
@@ -54,7 +54,9 @@ class StockAlertService
     public function check(Product $product): void
     {
         try {
-            if ($product->is_active && $product->available_stock <= $product->min_stock) {
+            if ($product->available_stock > $product->min_stock) {
+                $this->resolve($product, StockAlert::LOW_STOCK);
+            } elseif ($product->is_active) {
                 $this->lowStock($product);
             }
         } catch (Throwable $e) {
@@ -68,34 +70,13 @@ class StockAlertService
      */
     public function lostDemand(array $shortages): void
     {
-        try {
-            foreach ($shortages as $row) {
-                $product = Product::where('sku', $row['sku'])->first();
+        foreach ($shortages as $row) {
+            try {
+                $missing = max($row['requested'] - max($row['available_stock'], 0), 0);
+                $product = $this->recordShortage($row['sku'], $missing);
                 if (! $product) {
                     continue;
                 }
-
-                $missing = max($row['requested'] - max($row['available_stock'], 0), 0);
-                $alert = StockAlert::open()->where('product_id', $product->id)->where('type', StockAlert::LOST_DEMAND)->first();
-
-                if ($alert) {
-                    // تکرار: فقط شمارنده‌ها (پیام تکراری نمی‌فرستیم)
-                    $alert->update([
-                        'hits' => $alert->hits + 1,
-                        'lost_quantity' => $alert->lost_quantity + $missing,
-                        'last_seen_at' => now(),
-                    ]);
-
-                    continue;
-                }
-
-                StockAlert::create([
-                    'product_id' => $product->id,
-                    'type' => StockAlert::LOST_DEMAND,
-                    'lost_quantity' => $missing,
-                    'available_at_alert' => $product->available_stock,
-                    'last_seen_at' => now(),
-                ]);
 
                 $forecast = $this->reports->productForecast($product);
                 $suggest = max($forecast->suggest, $missing);
@@ -107,10 +88,49 @@ class StockAlertService
                     $this->stockLine($product),
                     'پیشنهاد سفارش: '.Fa::number($suggest).' عدد',
                 ]), $this->buttons($product));
+            } catch (Throwable $e) {
+                report($e);
             }
-        } catch (Throwable $e) {
-            report($e);
         }
+    }
+
+    /** فقط برای اولین هشدار باز، کالا را برای ارسال پیام برمی‌گرداند. */
+    private function recordShortage(string $sku, int $missing): ?Product
+    {
+        return DB::transaction(function () use ($sku, $missing) {
+            // تراکنش رزرو برگشته است. قفل کالا، ایجاد اولین هشدار و افزایش شمارنده را
+            // حتی وقتی هنوز ردیف هشداری وجود ندارد، برای همان کالا به ترتیب انجام می‌دهد.
+            $product = Product::where('sku', $sku)->lockForUpdate()->first();
+            if (! $product) {
+                return null;
+            }
+
+            $alert = StockAlert::open()
+                ->where('product_id', $product->id)
+                ->where('type', StockAlert::LOST_DEMAND)
+                ->lockForUpdate()
+                ->first();
+
+            if ($alert) {
+                $alert->update([
+                    'hits' => $alert->hits + 1,
+                    'lost_quantity' => $alert->lost_quantity + $missing,
+                    'last_seen_at' => now(),
+                ]);
+
+                return null;
+            }
+
+            StockAlert::create([
+                'product_id' => $product->id,
+                'type' => StockAlert::LOST_DEMAND,
+                'lost_quantity' => $missing,
+                'available_at_alert' => $product->available_stock,
+                'last_seen_at' => now(),
+            ]);
+
+            return $product;
+        }, 3);
     }
 
     private function lowStock(Product $product): void
@@ -141,16 +161,11 @@ class StockAlertService
         $this->bale->notifyManagers(implode("\n", $lines), $this->buttons($product));
     }
 
-    private function resolve(Product $product): void
+    private function resolve(Product $product, string $type): void
     {
         StockAlert::open()
             ->where('product_id', $product->id)
-            ->where(function ($q) use ($product) {
-                $q->where('type', StockAlert::LOST_DEMAND);
-                if ($product->available_stock > $product->min_stock) {
-                    $q->orWhere('type', StockAlert::LOW_STOCK);
-                }
-            })
+            ->where('type', $type)
             ->update(['status' => 'resolved', 'resolved_at' => now()]);
     }
 

@@ -19,10 +19,7 @@ class CategoryController extends Controller
             ->when(! $showInactive, fn ($q) => $q->where('is_active', true))
             ->withCount([
                 'products',
-                // کالاهای فعالی که موجودی قابل فروششان به حداقل رسیده
-                'products as low_stock_count' => fn ($q) => $q
-                    ->where('is_active', true)
-                    ->whereRaw('physical_stock - reserved_stock <= min_stock'),
+                'products as low_stock_count' => fn ($q) => $q->where('is_active', true)->lowStockOnly(),
             ])
             // سه کالای اول هر دسته، هر کدام با تصویر اصلی‌اش (برای عکس‌های کوچک کنار نام دسته)
             ->with(['products' => fn ($q) => $q

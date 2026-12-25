@@ -70,7 +70,7 @@ class StockController extends Controller
     private function applyTab(Builder $query, string $tab): Builder
     {
         return match ($tab) {
-            'low' => $query->whereRaw(self::AVAILABLE . ' > 0')->whereRaw(self::AVAILABLE . ' <= min_stock'),
+            'low' => $query->lowStockOnly(),
             'out' => $query->whereRaw(self::AVAILABLE . ' <= 0'),
             default => $query,
         };

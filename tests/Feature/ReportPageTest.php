@@ -18,6 +18,7 @@ class ReportPageTest extends TestCase
     use RefreshDatabase;
 
     protected bool $seed = true;
+
     protected string $seeder = BaseSeeder::class;
 
     private function userWithRole(string $role): User
@@ -94,7 +95,7 @@ class ReportPageTest extends TestCase
         $this->actingAs($this->userWithRole('warehouse_manager'))
             ->get(route('documents.create', ['type' => 'purchase_receipt', 'product' => 'RPT-001', 'qty' => 4]))
             ->assertOk()
-            ->assertSee('"product_id":' . $product->id . ',"quantity":"4"', false);
+            ->assertSee('"product_id":'.$product->id.',"quantity":"4"', false);
     }
 
     public function test_flow_movers_and_discrepancies_show_real_data(): void
@@ -137,5 +138,26 @@ class ReportPageTest extends TestCase
         $this->assertEquals(1.0, $panel->daily);
         $this->assertEquals($panel->daily, $single->daily);
         $this->assertSame($panel->suggest, $single->suggest);
+    }
+
+    public function test_low_counts_match_the_catalog_and_keep_out_of_stock_in_the_supply_list(): void
+    {
+        $category = $this->category();
+        $this->product('RPT-LOW', 2);
+        $this->product('RPT-OUT', 3)->forceFill(['reserved_stock' => 3])->saveQuietly();
+        $this->product('RPT-ZERO', 0);
+        $this->product('RPT-OK', 4);
+        $this->product('RPT-OFF', 1)->update(['is_active' => false]);
+
+        $counts = $this->actingAs($this->userWithRole('warehouse_manager'))
+            ->get(route('products.index', ['category' => $category->id]))->assertOk()->viewData('counts');
+        $this->assertSame(1, $counts['low']);
+        $this->assertSame(2, $counts['out']);
+        $report = $this->report('stock')->assertOk()->viewData('data')->sole();
+        $this->assertSame(1, $report->low);
+        $row = $this->get(route('categories.index'))->assertOk()->viewData('categories')->firstWhere('id', $category->id);
+        $this->assertSame(1, $row->low_stock_count);
+        $this->assertEqualsCanonicalizing(['RPT-LOW', 'RPT-OUT', 'RPT-ZERO'],
+            $this->report('low')->viewData('data')->pluck('sku')->all());
     }
 }
