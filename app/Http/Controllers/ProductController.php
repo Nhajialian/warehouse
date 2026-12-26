@@ -6,6 +6,7 @@ use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Unit;
+use App\Services\ProductThumbnail;
 use App\Services\StockAlertService;
 use App\Services\SyncService;
 use Illuminate\Database\Eloquent\Builder;
@@ -198,7 +199,7 @@ class ProductController extends Controller
             // فایل فقط بعد از ثبت موفق تراکنش پاک می‌شود؛ اگر ذخیره لغو شود، تصویر سالم می‌ماند
             if (! Str::startsWith($image->path, ['http://', 'https://'])) {
                 $path = $image->path;
-                DB::afterCommit(fn () => $disk->delete($path));
+                DB::afterCommit(fn () => $disk->delete([$path, ProductThumbnail::path($path)]));
             }
             $image->delete();
             $changed = true;
@@ -207,10 +208,12 @@ class ProductController extends Controller
         // ۲) ذخیره تصاویر تازه در storage/app/public/products
         $order = (int) $product->images()->max('sort_order');
         foreach ($request->file('images', []) as $file) {
+            $path = $file->store('products', 'public');
             $product->images()->create([
-                'path' => $file->store('products', 'public'),
+                'path' => $path,
                 'sort_order' => ++$order,
             ]);
+            DB::afterCommit(fn () => app(ProductThumbnail::class)->generate($path));
             $changed = true;
         }
 

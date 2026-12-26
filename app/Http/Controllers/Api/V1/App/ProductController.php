@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1\App;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Services\ProductThumbnail;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
@@ -14,7 +16,7 @@ class ProductController extends Controller
     /**
      * GET /api/v1/app/products?search=&active=1&page=1
      */
-    public function index(Request $request)
+    public function index(Request $request, ProductThumbnail $thumbnails): JsonResponse
     {
         $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -23,7 +25,7 @@ class ProductController extends Controller
 
         $search = trim((string) $request->query('search', ''));
 
-        $page = Product::with(['unit:id,name', 'category:id,name'])
+        $page = Product::with(['unit:id,name', 'category:id,name', 'images:id,product_id,path,sort_order'])
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('sku', 'like', "%{$search}%")))
@@ -37,6 +39,7 @@ class ProductController extends Controller
                 'sku' => $p->sku,
                 'name' => $p->name,
                 'brand' => $p->brand,
+                'image_url' => $thumbnails->urlFor($p),
                 'category' => $p->category->name,
                 'unit' => $p->unit->name,
                 'physical_stock' => $p->physical_stock,
