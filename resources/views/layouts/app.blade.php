@@ -10,13 +10,22 @@
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <meta name="theme-color" content="#5B21B6">
+    <script src="{{ asset('js/appearance.js') }}?v={{ filemtime(public_path('js/appearance.js')) }}"></script>
     <link href="{{ asset('vendor/bootstrap/bootstrap.rtl.min.css') }}" rel="stylesheet">
     <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('vendor/vazirmatn/Vazirmatn-font-face.css') }}" rel="stylesheet">
     <link href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}" rel="stylesheet">
     @stack('styles')
+    <link href="{{ asset('css/appearance.css') }}?v={{ filemtime(public_path('css/appearance.css')) }}" rel="stylesheet" media="screen">
 </head>
-<body>
+<body data-page="{{ Route::currentRouteName() }}">
+@section('themeSwitch')
+    <button class="icon-btn theme-switch" type="button" data-theme-switch hidden
+            aria-label="تغییر حالت نمایش">
+        <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
+        <i class="bi bi-sun-fill" aria-hidden="true"></i>
+    </button>
+@endsection
 @auth
     <div class="app-shell">
         @include('partials.sidebar')
@@ -39,7 +48,8 @@
                     </form>
                 @endif
 
-                <div class="dropdown {{ $canSearch ? '' : 'ms-auto' }}">
+                @yield('themeSwitch')
+                <div class="dropdown">
                     <button class="user-chip dropdown-toggle" data-bs-toggle="dropdown">
                         <span class="avatar">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
                         <span class="meta d-none d-sm-block">
@@ -75,6 +85,7 @@
         </div>
     </div>
 @else
+    @yield('themeSwitch')
     @yield('content')
 @endauth
 
