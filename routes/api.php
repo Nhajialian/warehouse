@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\App\AuthController as AppAuthController;
 use App\Http\Controllers\Api\V1\App\DocumentController as AppDocumentController;
 use App\Http\Controllers\Api\V1\App\ProductController as AppProductController;
 use App\Http\Controllers\Api\V1\App\CategoryController as AppCategoryController;
+use App\Http\Controllers\Api\V1\App\UnitController as AppUnitController;
 use App\Http\Controllers\Api\V1\App\MovementController as AppMovementController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ProductController;
@@ -72,6 +73,15 @@ Route::prefix('v1/app')->middleware(['api.json', 'api.log'])->group(function () 
         });
 
         Route::middleware('role:warehouse_manager')->group(function () {
+            // شناسه و کد کالا را در کنترلر می‌خوانیم تا مجوز نقش پیش از جستجوی رکورد بررسی شود.
+            Route::get('/units', [AppUnitController::class, 'index']);
+            Route::post('/categories', [AppCategoryController::class, 'store']);
+            Route::put('/categories/{category}', [AppCategoryController::class, 'update'])->whereNumber('category');
+            Route::patch('/categories/{category}', [AppCategoryController::class, 'update'])->whereNumber('category');
+            Route::post('/products', [AppProductController::class, 'store']);
+            Route::put('/products/{sku}', [AppProductController::class, 'update']);
+            Route::patch('/products/{sku}', [AppProductController::class, 'update']);
+
             Route::post('/documents/{document}/approve', [AppDocumentController::class, 'approve'])->whereNumber('document');
             Route::post('/documents/{document}/reject', [AppDocumentController::class, 'reject'])->whereNumber('document');
         });
