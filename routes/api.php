@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\App\AuthController as AppAuthController;
 use App\Http\Controllers\Api\V1\App\DocumentController as AppDocumentController;
 use App\Http\Controllers\Api\V1\App\ProductController as AppProductController;
+use App\Http\Controllers\Api\V1\App\ProductImageController as AppProductImageController;
 use App\Http\Controllers\Api\V1\App\CategoryController as AppCategoryController;
 use App\Http\Controllers\Api\V1\App\UnitController as AppUnitController;
 use App\Http\Controllers\Api\V1\App\MovementController as AppMovementController;
@@ -81,6 +82,7 @@ Route::prefix('v1/app')->middleware(['api.json', 'api.log'])->group(function () 
             Route::post('/products', [AppProductController::class, 'store']);
             Route::put('/products/{sku}', [AppProductController::class, 'update']);
             Route::patch('/products/{sku}', [AppProductController::class, 'update']);
+            Route::post('/products/{sku}/image', AppProductImageController::class);
 
             Route::post('/documents/{document}/approve', [AppDocumentController::class, 'approve'])->whereNumber('document');
             Route::post('/documents/{document}/reject', [AppDocumentController::class, 'reject'])->whereNumber('document');
