@@ -13,8 +13,10 @@
         <div class="stepper mt-2">
             <span class="s now"><i>۱</i>{{ __('شمارش') }}</span>
             <span class="line"></span>
-            @if ($isManager)
+            @if ($autoDecrease && $autoIncrease)
                 <span class="s"><i>۲</i>{{ __('اصلاح فوری موجودی') }}</span>
+            @elseif ($autoDecrease || $autoIncrease)
+                <span class="s"><i>۲</i>{{ __('ثبت جداگانهٔ کسری و اضافه') }}</span>
             @else
                 <span class="s"><i>۲</i>{{ __('تأیید مدیر انبار') }}</span>
                 <span class="line"></span>
@@ -132,11 +134,24 @@
             </div>
         </div>
 
-        <div class="note {{ $isManager ? 'note-info' : 'note-muted' }}">
+        <div class="card-soft">
+            <div class="card-head"><h2>{{ __('روش تأیید اصلاحات') }}</h2></div>
+            <div class="card-body-pad py-2">
+                @foreach ([__('افزایش موجودی') => $autoIncrease, __('کاهش موجودی') => $autoDecrease] as $label => $immediate)
+                    <div class="kv">
+                        <span>{{ $label }}</span>
+                        <span class="badge-soft {{ $immediate ? 'badge-success-soft' : 'badge-warning-soft' }}">
+                            {{ $immediate ? __('تأیید خودکار') : __('تأیید مدیر') }}
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="note note-info">
             <i class="bi bi-info-circle"></i>
             <span>
-                {{ __('کسری‌ها با سند «اصلاح موجودی (کاهش)» و اضافه‌ها با «اصلاح موجودی (افزایش)» ثبت می‌شوند.') }}
-                {{ $isManager ? __('چون مدیر انبار هستید، همان لحظه تأیید و روی موجودی اعمال می‌شوند.') : __('بعد از تأیید مدیر انبار روی موجودی اعمال می‌شوند.') }}
+                {{ __('کسری و اضافه با دو سند جداگانه ثبت می‌شوند.') }}
                 {{ __('کالایی که خانه‌اش خالی بماند، شمارش‌نشده حساب می‌شود و تغییری نمی‌کند.') }}
             </span>
         </div>

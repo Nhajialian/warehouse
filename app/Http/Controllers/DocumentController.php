@@ -121,7 +121,7 @@ class DocumentController extends Controller
         return view('documents.create', compact('isIssue', 'types', 'selectedType', 'products', 'lines', 'lowStock', 'isManager'));
     }
 
-    // ذخیره سند. سند مدیر انبار همان لحظه تأیید می‌شود؛ سند اپراتور منتظر تأیید می‌ماند
+    // ذخیره سند. سند مدیر انبار همان لحظه تأیید می‌شود؛ تأیید سند اپراتور تابع تنظیم نوع سند است
     public function store(DocumentRequest $request)
     {
         $user = $request->user();
@@ -144,6 +144,10 @@ class DocumentController extends Controller
         $message = $document->status === 'approved'
             ? __('سند :number ثبت و تأیید شد؛ موجودی همین حالا به‌روز شد.', ['number' => $document->document_number])
             : __('سند :number ثبت شد و پس از تأیید مدیر انبار روی موجودی اعمال می‌شود.', ['number' => $document->document_number]);
+
+        if ($document->status === 'pending_approval' && $document->type->direction === 'out') {
+            $message .= ' '.__('تا تأیید سند، کالا را تحویل ندهید.');
+        }
 
         return redirect()->route('documents.index', ['tab' => 'all'])
             ->with('success', $message)

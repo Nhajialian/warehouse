@@ -6,6 +6,7 @@ use App\Exceptions\StockOperationException;
 use App\Http\Requests\CountRequest;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\TransactionType;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +42,12 @@ class CountController extends Controller
 
         $isManager = $request->user()->role->name === 'warehouse_manager';
 
-        return view('counts.create', compact('categories', 'category', 'products', 'isManager'));
+        $automatic = TransactionType::whereIn('code', ['adjustment_decrease', 'adjustment_increase'])
+            ->where('is_active', true)->where('requires_approval', false)->pluck('code');
+        $autoDecrease = $isManager || $automatic->contains('adjustment_decrease');
+        $autoIncrease = $isManager || $automatic->contains('adjustment_increase');
+
+        return view('counts.create', compact('categories', 'category', 'products', 'autoDecrease', 'autoIncrease'));
     }
 
     public function store(CountRequest $request)
@@ -108,10 +114,13 @@ class CountController extends Controller
             $increase ? $this->stock->createDocument('adjustment_increase', $increase, $user, $notes, 'manual', approveNow: $isManager) : null,
         ])->filter();
 
-        $numbers = $documents->pluck('document_number')->implode('، ');
-        $message = $isManager
-            ? __('مغایرت‌ها با سند :numbers اصلاح و روی موجودی اعمال شد.', ['numbers' => $numbers])
-            : __('سند :numbers برای مغایرت‌ها ثبت شد و بعد از تأیید مدیر انبار روی موجودی اعمال می‌شود.', ['numbers' => $numbers]);
+        $message = $documents->map(function ($document) {
+            $params = ['type' => $document->type->name, 'number' => $document->document_number];
+
+            return $document->status === 'approved'
+                ? __('سند :type با شماره :number تأیید و روی موجودی اعمال شد.', $params)
+                : __('سند :type با شماره :number در انتظار تأیید مدیر انبار است.', $params);
+        })->implode(' ');
 
         return redirect()->route('documents.index', ['tab' => 'all'])
             ->with('success', $message)

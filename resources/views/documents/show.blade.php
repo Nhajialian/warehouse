@@ -125,14 +125,17 @@
             <div class="card-body-pad pt-2 pb-2">
                 <div class="kv"><span>{{ __('تاریخ سند') }}</span><b>{{ Fa::date($document->document_date) }}</b></div>
                 <div class="kv"><span>{{ $counterpartyLabel }}</span><b>{{ $document->counterparty ?: '—' }}</b></div>
-                <div class="kv"><span>{{ __('منبع') }}</span><b>{{ $document->source === 'api' ? __('سامانه متصل (API)') : __('ثبت دستی در پنل') }}</b></div>
+                <div class="kv"><span>{{ __('منبع') }}</span><b>{{ $document->source === 'api' ? __('سامانه متصل (API)') : __('ثبت کاربر انبار') }}</b></div>
                 <div class="kv"><span>{{ __('ثبت‌کننده') }}</span><b>{{ $document->source === 'api' ? __('سامانه (API)') : $document->creator->name }}</b></div>
                 <div class="kv"><span>{{ __('زمان ثبت') }}</span><b>{{ Fa::when($document->created_at) }}</b></div>
                 @if ($document->approver)
                     <div class="kv">
-                        <span>{{ $document->status === 'rejected' ? __('ردکننده') : __('تأییدکننده') }}</span>
+                        <span>{{ $document->status === 'rejected' ? __('ردکننده') : __('حساب تأیید') }}</span>
                         <b>{{ $document->approver->name }}</b>
                     </div>
+                    @if ($document->source === 'manual' && $document->status === 'approved' && $document->created_by === $document->approved_by)
+                        <p class="small text-muted-2 my-1">{{ __('در تأیید خودکار، سامانه نام ثبت‌کننده را در این قسمت نشان می‌دهد.') }}</p>
+                    @endif
                     <div class="kv"><span>{{ $document->status === 'rejected' ? __('زمان رد') : __('زمان تأیید') }}</span><b>{{ Fa::when($document->approved_at) }}</b></div>
                 @endif
             </div>

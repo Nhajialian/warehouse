@@ -81,7 +81,7 @@ class DocumentController extends Controller
     /**
      * POST /api/v1/app/documents
      * بدنه: { "type": "purchase_receipt", "counterparty": "...", "notes": "...", "items": [{"sku": "DRK-001", "quantity": 5}] }
-     * سند مدیر انبار همان لحظه تأیید می‌شود؛ سند اپراتور «در انتظار تأیید» می‌ماند.
+     * سند مدیر انبار همان لحظه تأیید می‌شود؛ روش تأیید سند اپراتور به تنظیم همان نوع سند بستگی دارد.
      */
     public function store(AppDocumentRequest $request)
     {

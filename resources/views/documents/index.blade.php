@@ -11,14 +11,19 @@
         <h1>{{ __('اسناد ورود و خروج') }}</h1>
         <p>
             @if ($isManager)
-                {{ __('فروش حضوری هنگام ثبت از موجودی کم می‌شود. سایر اسناد اپراتور به تأیید شما نیاز دارند.') }}
+                {{ __('روش تأیید اسناد اپراتورها را برای هر نوع عملیات تعیین کنید.') }}
             @else
-                {{ __('فروش حضوری هنگام ثبت از موجودی کم می‌شود. سایر اسناد شما پس از تأیید مدیر انبار اعمال می‌شوند.') }}
+                {{ __('روش تأیید به نوع سند بستگی دارد. قبل از تحویل کالا، تأیید سند را بررسی کنید.') }}
             @endif
         </p>
     </div>
     @if (Route::has('documents.create'))
         <div class="actions">
+            @if ($isManager)
+                <a class="btn btn-light" href="{{ route('documents.approval.edit') }}">
+                    <i class="bi bi-sliders"></i> {{ __('تنظیمات تأیید') }}
+                </a>
+            @endif
             <a class="btn btn-light" href="{{ route('documents.create', ['direction' => 'out']) }}">
                 <i class="bi bi-box-arrow-up"></i> {{ __('ثبت خروج کالا') }}
             </a>

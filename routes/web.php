@@ -1,5 +1,6 @@
 <?php
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\DocumentApprovalController;
 use App\Http\Controllers\MovementController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CountController;
@@ -35,7 +36,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // داشبورد: هر نقش نسخه مخصوص خودش را می‌بیند
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
-        // دسته‌بندی‌ها: فقط مدیر انبار (طبق پروپوزال)
+        // دسته‌بندی‌ها: فقط مدیر انبار)
     Route::middleware('role:warehouse_manager')->group(function () {
         // فهرست، فرم جدید، ذخیره، فرم ویرایش، ذخیره تغییرات (نمایش تکی و حذف نداریم)
         Route::resource('categories', CategoryController::class)->except(['show', 'destroy']);
@@ -46,6 +47,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         // ایجاد و ویرایش کالا فقط برای مدیر انبار
         Route::resource('products', ProductController::class)->only(['create', 'store', 'edit', 'update']);
         
+        Route::get('/documents/approval-settings', [DocumentApprovalController::class, 'edit'])->name('documents.approval.edit');
+        Route::put('/documents/approval-settings', [DocumentApprovalController::class, 'update'])->name('documents.approval.update');
+
         // تأیید و رد اسناد فقط با مدیر انبار
         Route::post('/documents/{document}/approve', [DocumentController::class, 'approve'])->name('documents.approve');
         Route::post('/documents/{document}/reject', [DocumentController::class, 'reject'])->name('documents.reject');

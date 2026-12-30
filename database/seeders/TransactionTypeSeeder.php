@@ -20,8 +20,7 @@ class TransactionTypeSeeder extends Seeder
             ['code' => 'transfer_out',        'name' => 'انتقال به انبار دیگر', 'direction' => 'out', 'requires_approval' => true],
         ];
 
-        foreach ($types as $type) {
-            TransactionType::updateOrCreate(['code' => $type['code']], $type + ['is_active' => true]);
-        }
+        // اجرای مجدد فقط عنوان و جهت را به‌روز می‌کند و انتخاب مدیر را حفظ می‌کند.
+        TransactionType::upsert($types, ['code'], ['name', 'direction']);
     }
 }

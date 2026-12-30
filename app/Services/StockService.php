@@ -36,22 +36,23 @@ class StockService
         ?string $counterparty = null,
         bool $approveNow = false
     ): InventoryTransaction {
-        $type = TransactionType::where('code', $typeCode)->where('is_active', true)->first();
+        return DB::transaction(function () use ($typeCode, $items, $user, $notes, $source, $counterparty, $approveNow) {
+            // تا پایان ثبت سند، تنظیم تأیید همان نوع ثابت می‌ماند.
+            $type = TransactionType::where('code', $typeCode)->where('is_active', true)
+                ->sharedLock()->first();
 
-        if (! $type) {
-            throw new StockOperationException('invalid_type', 'نوع عملیات نامعتبر است.');
-        }
+            if (! $type) {
+                throw new StockOperationException('invalid_type', 'نوع عملیات نامعتبر است.');
+            }
 
-        $this->validateItems($items);
+            $this->validateItems($items);
 
-        if (in_array($typeCode, self::BLOCKED_FOR_INACTIVE, true)) {
-            $this->ensureProductsActive(array_column($items, 'product_id'));
-        }
+            if (in_array($typeCode, self::BLOCKED_FOR_INACTIVE, true)) {
+                $this->ensureProductsActive(array_column($items, 'product_id'));
+            }
 
-        // همه کار در یک تراکنش: اگر جایی خطا بدهد، هیچ چیز ذخیره نمی‌شود
-        return DB::transaction(function () use ($type, $items, $user, $notes, $source, $counterparty, $approveNow) {
             $document = InventoryTransaction::create([
-                'document_number' => (string) Str::uuid(),   // موقت؛ دو خط پایین‌تر عوض می‌شود
+                'document_number' => (string) Str::uuid(),   // شمارهٔ موقت تا مشخص شدن شناسهٔ سند
                 'document_date' => now()->toDateString(),
                 'transaction_type_id' => $type->id,
                 'status' => 'pending_approval',

@@ -46,7 +46,6 @@ class InitialStockSeeder extends Seeder
 
         // موجودی با «سند ورود» ثبت می‌شود، نه مستقیم؛ پس برای هر عدد، سابقه گردش هم داریم
         $manager = User::where('email', 'manager@warehouse.test')->firstOrFail();
-        $document = $stock->createDocument('purchase_receipt', $items, $manager, self::NOTE);
-        $stock->approve($document, $manager);
+        $stock->createDocument('purchase_receipt', $items, $manager, self::NOTE, approveNow: true);
     }
 }
