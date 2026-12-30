@@ -76,7 +76,7 @@ class StockService
             // تأیید خودکار: نوع سند تأیید نمی‌خواهد، یا ثبت‌کننده خودش تأییدکننده است (مدیر انبار).
             // اگر تأیید خطا بدهد (مثلاً موجودی کافی نباشد)، کل تراکنش برمی‌گردد و سندی هم ساخته نمی‌شود.
             if (! $type->requires_approval || $approveNow) {
-                return $this->approve($document, $user);
+                return $this->applyApproval($document, $user, InventoryTransaction::APPROVAL_AUTOMATIC);
             }
 
             return $document->load(['items', 'type']);
@@ -88,7 +88,12 @@ class StockService
      */
     public function approve(InventoryTransaction $document, User $approver): InventoryTransaction
     {
-        return DB::transaction(function () use ($document, $approver) {
+        return $this->applyApproval($document, $approver, InventoryTransaction::APPROVAL_MANUAL);
+    }
+
+    private function applyApproval(InventoryTransaction $document, User $approver, string $mode): InventoryTransaction
+    {
+        return DB::transaction(function () use ($document, $approver, $mode) {
             // قفل سند: اگر دو نفر هم‌زمان تأیید بزنند، دومی منتظر می‌ماند و بعد خطای وضعیت می‌گیرد
             $document = InventoryTransaction::with(['items', 'type'])
                 ->lockForUpdate()
@@ -150,6 +155,7 @@ class StockService
 
             $document->update([
                 'status' => 'approved',
+                'approval_mode' => $mode,
                 'approved_by' => $approver->id,
                 'approved_at' => now(),
             ]);

@@ -144,6 +144,7 @@ class DocumentController extends Controller
             'notes' => $d->notes,
             'created_by' => $d->creator?->name,
             'approved_by' => $d->approver?->name,
+            'approval_mode' => $d->approval_mode,
             'created_at' => $d->created_at?->toIso8601String(),
             'approved_at' => $d->approved_at?->toIso8601String(),
             'items' => $d->items->map(fn ($i) => [

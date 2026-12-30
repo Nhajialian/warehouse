@@ -166,6 +166,7 @@ class ReservationService
                 'source' => 'api',
                 'reservation_id' => $reservation->id,
                 'created_by' => $systemUser->id,
+                'approval_mode' => InventoryTransaction::APPROVAL_AUTOMATIC,
                 'approved_by' => $systemUser->id,
                 'approved_at' => now(),
                 'notes' => "سفارش فروشگاه: {$reservation->external_order_id}",

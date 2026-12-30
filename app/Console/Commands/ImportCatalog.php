@@ -155,8 +155,7 @@ class ImportCatalog extends Command
             // موجودی اولیه با «سند ورود» ثبت و تأیید می‌شود، نه مستقیم؛
             // پس برای هر عدد موجودی، رکورد گردش هم وجود دارد (مثل InitialStockSeeder)
             if ($stockItems !== []) {
-                $document = $stock->createDocument('purchase_receipt', $stockItems, $manager, self::NOTE);
-                $stock->approve($document, $manager);
+                $stock->createDocument('purchase_receipt', $stockItems, $manager, self::NOTE, approveNow: true);
             }
 
             foreach ($inactiveIds as $id => $byCategory) {

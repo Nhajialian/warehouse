@@ -9,6 +9,7 @@ use App\Models\ApiLog;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\SyncEvent;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -32,6 +33,9 @@ class SyncService
     // فاصله تلاش‌های مجدد (دقیقه) بعد از تلاش ناموفق ۱، ۲، ۳ و ۴؛ تلاش پنجم آخرین است
     private const RETRY_DELAYS = [1, 5, 15, 60];
     public const MAX_ATTEMPTS = 5;
+
+    // هر قفل فقط یک درخواست ۱۰ ثانیه‌ای را پوشش می‌دهد و در صورت قطع فرایند منقضی می‌شود.
+    private const SEND_LOCK_SECONDS = 120;
 
     // ستون‌های موجودی؛ تغییر فقط این‌ها یعنی «تغییر موجودی»، نه «تغییر اطلاعات کالا»
     private const STOCK_FIELDS = ['physical_stock', 'reserved_stock'];
@@ -159,9 +163,8 @@ class SyncService
     /**
      * رویدادهای «در انتظار» را برای فروشگاه‌ها ارسال می‌کند. خروجی: تعداد رویدادهای ارسال‌شده.
      *
-     * رویدادهای هر فروشگاه به ترتیب ارسال می‌شوند. اگر یکی نرسد، بقیه رویدادهای همان فروشگاه
-     * منتظر می‌مانند؛ وگرنه ممکن بود خبر قدیمی (مثلاً موجودی ۱۲۰) بعد از خبر جدید (۱۱۷) برسد
-     * و فروشگاه عدد اشتباه را نگه دارد.
+     * تا وقتی رویداد در انتظار تلاش مجدد است، رویدادهای بعدی آن فروشگاه منتظر می‌مانند.
+     * در صورت گم شدن پاسخ، گیرنده باید ارسال مجدد همان event_id را تشخیص دهد.
      */
     public function sendPending(int $limitPerClient = 50): int
     {
@@ -171,19 +174,23 @@ class SyncService
 
         foreach ($clients as $client) {
             for ($i = 0; $i < $limitPerClient; $i++) {
-                // قدیمی‌ترین رویداد منتظرِ این فروشگاه
-                $event = SyncEvent::where('api_client_id', $client->id)
-                    ->where('status', 'pending')
-                    ->orderBy('id')
-                    ->first();
+                // اجرای دستی و زمان‌بند پیش از انتخاب رویداد، قفل مشترک همان فروشگاه را می‌گیرند.
+                $lock = Cache::store('database')->lock('sync:send:client:'.$client->id, self::SEND_LOCK_SECONDS);
+                $delivered = $lock->get(function () use ($client): bool {
+                    $event = SyncEvent::where('api_client_id', $client->id)
+                        ->where('status', 'pending')
+                        ->orderBy('id')
+                        ->first();
 
-                // چیزی نمانده، یا هنوز وقت تلاش مجدد قدیمی‌ترین رویداد نرسیده
-                if (! $event || ($event->next_retry_at && $event->next_retry_at->isFuture())) {
+                    if (! $event || $event->next_retry_at?->isFuture()) {
+                        return false;
+                    }
+
+                    return $this->send($client, $event);
+                });
+
+                if (! $delivered) {
                     break;
-                }
-
-                if (! $this->send($client, $event)) {
-                    break;   // نرسید؛ بقیه رویدادهای این فروشگاه می‌مانند برای دفعه بعد
                 }
 
                 $sent++;

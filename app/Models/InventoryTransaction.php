@@ -6,9 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class InventoryTransaction extends Model
 {
-       protected $fillable = [
+    public const APPROVAL_AUTOMATIC = 'automatic';
+    public const APPROVAL_MANUAL = 'manual';
+
+    protected $fillable = [
         'document_number', 'document_date', 'transaction_type_id', 'status', 'source',
-        'counterparty', 'reservation_id', 'created_by', 'approved_by', 'approved_at', 'notes',
+        'counterparty', 'reservation_id', 'created_by', 'approved_by', 'approved_at', 'approval_mode', 'notes',
     ];
 
     protected function casts(): array
